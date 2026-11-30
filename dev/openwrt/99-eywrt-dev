@@ -1,0 +1,28 @@
+#!/bin/sh
+# First-boot setup for the eywrt dev container (runs once from /etc/uci-defaults).
+# eth0 belongs to Docker: keep it out of br-lan and keep Docker's address on it.
+# lan1..lan4 are veth pairs that stand in for DSA switch ports.
+
+uci -q batch <<'UCI'
+set network.mgmt=interface
+set network.mgmt.device='eth0'
+set network.mgmt.proto='static'
+set network.mgmt.ipaddr='172.31.88.2'
+set network.mgmt.netmask='255.255.255.0'
+set network.mgmt.gateway='172.31.88.1'
+set network.@device[0].ports='lan1 lan2 lan3 lan4'
+add_list firewall.@zone[0].network='mgmt'
+UCI
+
+for n in 1 2 3 4; do
+	uci -q batch <<UCI
+set network.veth_lan$n=device
+set network.veth_lan$n.type='veth'
+set network.veth_lan$n.name='lan$n'
+set network.veth_lan$n.peer_name='lan${n}p'
+UCI
+done
+
+uci commit network
+uci commit firewall
+exit 0

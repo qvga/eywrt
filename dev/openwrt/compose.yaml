@@ -1,0 +1,21 @@
+services:
+  openwrt:
+    build:
+      context: ../..
+      dockerfile: dev/openwrt/Dockerfile
+    container_name: eywrt-openwrt
+    cap_add: [NET_ADMIN, NET_RAW]
+    networks:
+      mgmt:
+        ipv4_address: 172.31.88.2
+    ports: ["127.0.0.1:8088:80"]
+    volumes:
+      # Built UI, served at http://127.0.0.1:8088/eywrt/
+      - ../../dist:/www/eywrt:ro
+
+networks:
+  mgmt:
+    ipam:
+      config:
+        - subnet: 172.31.88.0/24
+          gateway: 172.31.88.1
