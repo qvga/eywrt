@@ -1,0 +1,74 @@
+----
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/shell",
+}
+----
+
+// Hand-listed mutation testing: apply one small code change at a time, run
+// the package tests, and restore the file. A mutant that leaves the tests
+// green "survives": the tests do not pin that behaviour.
+// Run from the module root: moon run scripts/mutate.mbtx
+
+struct Mutant {
+  file : String
+  old : String
+  new : String
+}
+
+let package_dir = "src/domain"
+
+let mutants : Array[Mutant] = [
+  { file: "decimal.mbt", old: "text.length() > 1 &&", new: "false &&" },
+  { file: "decimal.mbt", old: "if value > max", new: "if value > max + 1" },
+  { file: "mac.mbt", old: "groups.length() == 6", new: "groups.length() >= 6" },
+  { file: "mac.mbt", old: ".to_lower()", new: "" },
+  { file: "mac.mbt", old: "groups.join(\":\")", new: "groups.join(\"-\")" },
+  { file: "mac.mbt", old: "old=\":\", new=\"\"", new: "old=\"-\", new=\"\"" },
+  { file: "ipv4.mbt", old: "bits << 8", new: "bits << 7" },
+  { file: "ipv4.mbt", old: "parts.length() == 4", new: "parts.length() >= 4" },
+  { file: "cidr.mbt", old: "max=32", new: "max=33" },
+  { file: "cidr.mbt", old: "self.prefix == 0", new: "self.prefix == 1" },
+  { file: "vlan_id.mbt", old: "value >= 1", new: "value >= 0" },
+  { file: "vlan_id.mbt", old: "max=4094", new: "max=4095" },
+  { file: "wg_key.mbt", old: "@base64.encode(bytes) == text", new: "true" },
+  { file: "wg_key.mbt", old: "bytes.length() == 32", new: "bytes.length() >= 32" },
+  { file: "hostname.mbt", old: "input.length() <= 253", new: "input.length() <= 255" },
+  { file: "hostname.mbt", old: "(1..<=63)", new: "(1..<=64)" },
+  { file: "hostname.mbt", old: "label is [.., '-']", new: "false" },
+  { file: "hostname.mbt", old: "'0'..<='9' | '-')", new: "'0'..<='9' | '-' | '_')" },
+]
+
+/// Applies one mutant, runs the tests and restores the file, also on error
+/// or cancellation. Returns true when the tests still pass.
+async fn survives(mutant : Mutant) -> Bool {
+  let path = "\{package_dir}/\{mutant.file}"
+  let original = @fs.read_file(path).text()
+  guard original.find(mutant.old) is Some(_) else {
+    fail("mutant text not found in \{path}: \{mutant.old}")
+  }
+  errdefer @async.protect_from_cancel(() => @fs.write_file(path, original))
+  @fs.write_file(path, original.replace(old=mutant.old, new=mutant.new))
+  let status = @shell.Cmd(
+    "moon",
+    ["test", package_dir, "--quiet"],
+    stdout=Discard,
+    stderr=Discard,
+  ).status()
+  @fs.write_file(path, original)
+  status == 0
+}
+
+async fn main {
+  let mut killed = 0
+  for mutant in mutants {
+    let survived = survives(mutant)
+    let verdict = if survived { "SURVIVED" } else { "killed" }
+    println("\{verdict}  \{mutant.file}: \{mutant.old} -> \{mutant.new}")
+    if !survived {
+      killed += 1
+    }
+  }
+  println("\{killed}/\{mutants.length()} mutants killed")
+}

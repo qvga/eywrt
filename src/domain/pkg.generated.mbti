@@ -1,0 +1,69 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jakob/eywrt/domain"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ParseError {
+  InvalidMac(String)
+  InvalidIpv4(String)
+  InvalidCidr(String)
+  InvalidVlanId(String)
+  InvalidWgKey(String)
+  InvalidHostname(String)
+}
+
+// Types and methods
+#derive(Eq, Hash, @debug.Debug)
+pub struct Cidr {
+  address : Ipv4
+  prefix : Int32
+}
+pub fn Cidr::netmask(Self) -> Ipv4
+pub fn Cidr::parse(StringView) -> Self raise ParseError
+pub impl Show for Cidr
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct Hostname {
+  // private fields
+}
+pub fn Hostname::parse(StringView) -> Self raise ParseError
+pub impl Show for Hostname
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct Ipv4 {
+  // private fields
+}
+pub fn Ipv4::parse(StringView) -> Self raise ParseError
+pub impl Show for Ipv4
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct Mac {
+  // private fields
+}
+pub fn Mac::compact(Self) -> String
+pub fn Mac::parse(StringView) -> Self raise ParseError
+pub impl Show for Mac
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct VlanId {
+  value : Int32
+}
+pub fn VlanId::parse(StringView) -> Self raise ParseError
+pub impl Show for VlanId
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct WgKey {
+  // private fields
+}
+pub fn WgKey::parse(StringView) -> Self raise ParseError
+pub impl Show for WgKey
+
+// Type aliases
+
+// Traits
