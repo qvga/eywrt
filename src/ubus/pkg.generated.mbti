@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jakob/eywrt/ubus"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn call(SessionId, String, String, @json.Json) -> @json.Json
+
+pub fn login(username~ : String, password~ : String) -> @json.Json
+
+pub fn logout(SessionId) -> @json.Json
+
+pub fn parse_login(StringView) -> SessionId raise UbusError
+
+pub fn parse_reply(StringView) -> @json.Json raise UbusError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror UbusError {
+  AccessDenied
+  CallFailed(Status)
+  RpcError(code~ : Int32, message~ : String)
+  Malformed(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct SessionId {
+  // private fields
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Status {
+  InvalidCommand
+  InvalidArgument
+  MethodNotFound
+  NotFound
+  NoData
+  PermissionDenied
+  Timeout
+  NotSupported
+  UnknownError
+  ConnectionFailed
+  Other(Int32)
+}
+
+// Type aliases
+
+// Traits

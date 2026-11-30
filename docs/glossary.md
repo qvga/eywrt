@@ -12,4 +12,5 @@
 | Vlan | A VLAN id (1–4094) on `br-lan`, together with its Network, DHCP pool and firewall zone. | `bridge-vlan` + `interface` + `dhcp` + `zone` |
 | WgInterface | A WireGuard interface on the router: private key, listen port and addresses. | `network` `interface` with `proto=wireguard` |
 | WgPeer | A remote WireGuard endpoint: public key and allowed IPs. | `network` section type `wireguard_<iface>` |
+| Session | A rpcd login session. Every ubus call carries its id. It expires after 5 minutes without use, and logout destroys it. | `session login` / `session destroy` |
 | Plan | The ordered list of UCI operations that changes the current state into the desired state. An empty Plan means nothing to do. | — |

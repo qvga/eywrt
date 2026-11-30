@@ -10,6 +10,7 @@ import {
 // the package tests, and restore the file. A mutant that leaves the tests
 // green "survives": the tests do not pin that behaviour.
 // Run from the module root: moon run scripts/mutate.mbtx
+// Each mutant runs the tests of the package (directory) that holds its file.
 
 struct Mutant {
   file : String
@@ -17,33 +18,47 @@ struct Mutant {
   new : String
 }
 
-let package_dir = "src/domain"
-
 let mutants : Array[Mutant] = [
-  { file: "decimal.mbt", old: "text.length() > 1 &&", new: "false &&" },
-  { file: "decimal.mbt", old: "if value > max", new: "if value > max + 1" },
-  { file: "mac.mbt", old: "groups.length() == 6", new: "groups.length() >= 6" },
-  { file: "mac.mbt", old: ".to_lower()", new: "" },
-  { file: "mac.mbt", old: "groups.join(\":\")", new: "groups.join(\"-\")" },
-  { file: "mac.mbt", old: "old=\":\", new=\"\"", new: "old=\"-\", new=\"\"" },
-  { file: "ipv4.mbt", old: "bits << 8", new: "bits << 7" },
-  { file: "ipv4.mbt", old: "parts.length() == 4", new: "parts.length() >= 4" },
-  { file: "cidr.mbt", old: "max=32", new: "max=33" },
-  { file: "cidr.mbt", old: "self.prefix == 0", new: "self.prefix == 1" },
-  { file: "vlan_id.mbt", old: "value >= 1", new: "value >= 0" },
-  { file: "vlan_id.mbt", old: "max=4094", new: "max=4095" },
-  { file: "wg_key.mbt", old: "@base64.encode(bytes) == text", new: "true" },
-  { file: "wg_key.mbt", old: "bytes.length() == 32", new: "bytes.length() >= 32" },
-  { file: "hostname.mbt", old: "input.length() <= 253", new: "input.length() <= 255" },
-  { file: "hostname.mbt", old: "(1..<=63)", new: "(1..<=64)" },
-  { file: "hostname.mbt", old: "label is [.., '-']", new: "false" },
-  { file: "hostname.mbt", old: "'0'..<='9' | '-')", new: "'0'..<='9' | '-' | '_')" },
+  { file: "src/domain/decimal.mbt", old: "text.length() > 1 &&", new: "false &&" },
+  { file: "src/domain/decimal.mbt", old: "if value > max", new: "if value > max + 1" },
+  { file: "src/domain/mac.mbt", old: "groups.length() == 6", new: "groups.length() >= 6" },
+  { file: "src/domain/mac.mbt", old: ".to_lower()", new: "" },
+  { file: "src/domain/mac.mbt", old: "groups.join(\":\")", new: "groups.join(\"-\")" },
+  { file: "src/domain/mac.mbt", old: "old=\":\", new=\"\"", new: "old=\"-\", new=\"\"" },
+  { file: "src/domain/ipv4.mbt", old: "bits << 8", new: "bits << 7" },
+  { file: "src/domain/ipv4.mbt", old: "parts.length() == 4", new: "parts.length() >= 4" },
+  { file: "src/domain/cidr.mbt", old: "max=32", new: "max=33" },
+  { file: "src/domain/cidr.mbt", old: "self.prefix == 0", new: "self.prefix == 1" },
+  { file: "src/domain/vlan_id.mbt", old: "value >= 1", new: "value >= 0" },
+  { file: "src/domain/vlan_id.mbt", old: "max=4094", new: "max=4095" },
+  { file: "src/domain/wg_key.mbt", old: "@base64.encode(bytes) == text", new: "true" },
+  { file: "src/domain/wg_key.mbt", old: "bytes.length() == 32", new: "bytes.length() >= 32" },
+  { file: "src/domain/hostname.mbt", old: "input.length() <= 253", new: "input.length() <= 255" },
+  { file: "src/domain/hostname.mbt", old: "(1..<=63)", new: "(1..<=64)" },
+  { file: "src/domain/hostname.mbt", old: "label is [.., '-']", new: "false" },
+  { file: "src/domain/hostname.mbt", old: "'0'..<='9' | '-')", new: "'0'..<='9' | '-' | '_')" },
+  { file: "src/ubus/rpc.mbt", old: "if code != 0", new: "if code != 1" },
+  { file: "src/ubus/rpc.mbt", old: "\"id\": 1", new: "\"id\": 2" },
+  { file: "src/ubus/rpc.mbt", old: "Number(-32002, ..)", new: "Number(-32003, ..)" },
+  { file: "src/ubus/rpc.mbt", old: "6 => PermissionDenied", new: "6 => NoData" },
+  { file: "src/ubus/rpc.mbt", old: "10 => ConnectionFailed", new: "10 => Timeout" },
+  { file: "src/ubus/rpc.mbt", old: "other => Other(other)", new: "other => Other(0)" },
+  { file: "src/ubus/rpc.mbt", old: "code=code.to_int()", new: "code=0" },
+  { file: "src/ubus/rpc.mbt", old: "[Number(_, ..)], .. } => {}", new: "[Number(_, ..)], .. } => []" },
+  { file: "src/ubus/session.mbt", old: "\"0\".repeat(32)", new: "\"0\".repeat(31)" },
+  { file: "src/ubus/session.mbt", old: "\"session\", \"login\"", new: "\"session\", \"logon\"" },
+  { file: "src/ubus/session.mbt", old: "\"ubus_rpc_session\": String(id)", new: "\"session\": String(id)" },
+  { file: "src/ubus/session.mbt", old: "\"session\", \"destroy\"", new: "\"session\", \"list\"" },
+  { file: "src/api/board.mbt", old: "\"system\", \"board\"", new: "\"system\", \"info\"" },
+  { file: "src/api/board.mbt", old: "\"description\": String(release)", new: "\"version\": String(release)" },
 ]
 
 /// Applies one mutant, runs the tests and restores the file, also on error
 /// or cancellation. Returns true when the tests still pass.
 async fn survives(mutant : Mutant) -> Bool {
-  let path = "\{package_dir}/\{mutant.file}"
+  let path = mutant.file
+  // The package is the directory that holds the file.
+  let package_dir = path.rev_find("/").map(i => path[:i].to_owned()).unwrap_or(".")
   let original = @fs.read_file(path).text()
   guard original.find(mutant.old) is Some(_) else {
     fail("mutant text not found in \{path}: \{mutant.old}")

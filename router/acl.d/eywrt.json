@@ -3,18 +3,51 @@
 		"description": "eywrt web UI: devices, VLAN and WireGuard",
 		"read": {
 			"ubus": {
-				"luci-rpc": [ "getDHCPLeases", "getHostHints", "getNetworkDevices" ],
-				"network.interface": [ "dump" ],
-				"system": [ "board" ],
-				"uci": [ "get", "changes" ]
+				"luci-rpc": [
+					"getDHCPLeases",
+					"getHostHints",
+					"getNetworkDevices"
+				],
+				"network.interface": [
+					"dump"
+				],
+				"system": [
+					"board"
+				],
+				"uci": [
+					"get",
+					"changes"
+				],
+				"session": [
+					"destroy"
+				]
 			},
-			"uci": [ "network", "dhcp", "firewall", "wireless" ]
+			"uci": [
+				"network",
+				"dhcp",
+				"firewall",
+				"wireless"
+			]
 		},
 		"write": {
 			"ubus": {
-				"uci": [ "set", "add", "delete", "commit", "revert", "apply", "confirm", "rollback" ]
+				"uci": [
+					"set",
+					"add",
+					"delete",
+					"commit",
+					"revert",
+					"apply",
+					"confirm",
+					"rollback"
+				]
 			},
-			"uci": [ "network", "dhcp", "firewall", "wireless" ]
+			"uci": [
+				"network",
+				"dhcp",
+				"firewall",
+				"wireless"
+			]
 		}
 	}
 }

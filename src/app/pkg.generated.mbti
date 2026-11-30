@@ -6,6 +6,13 @@ package "jakob/eywrt/app"
 // Errors
 
 // Types and methods
+#derive(Eq)
+type Login
+
+#derive(Eq)
+type Model
+
+type Msg
 
 // Type aliases
 

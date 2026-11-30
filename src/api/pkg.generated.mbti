@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jakob/eywrt/api"
+
+import {
+  "jakob/eywrt/ubus",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn board_request(@ubus.SessionId) -> @json.Json
+
+pub fn parse_board(@json.Json) -> Board raise @ubus.UbusError
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Board {
+  hostname : String
+  model : String
+  release : String
+}
+
+// Type aliases
+
+// Traits

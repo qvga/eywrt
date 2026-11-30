@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>eywrt</title>
   <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 16px; }
+    .login { max-width: 320px; margin: 10vh auto 0; }
+    form { display: grid; gap: 12px; }
+    label { display: grid; gap: 4px; font-size: 14px; }
+    input, button { font: inherit; padding: 8px; }
+    .error { color: #c62828; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px;
+             padding-bottom: 12px; border-bottom: 1px solid #8884; }
+  </style>
 </head>
 <body>
   <div id="app"></div>

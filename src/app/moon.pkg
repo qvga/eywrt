@@ -1,6 +1,10 @@
 import {
+  "jakob/eywrt/api",
+  "jakob/eywrt/ubus",
   "moonbit-community/rabbita",
+  "moonbit-community/rabbita/cmd",
   "moonbit-community/rabbita/html",
+  "moonbit-community/rabbita/http",
 }
 
 supported_targets = "js"
