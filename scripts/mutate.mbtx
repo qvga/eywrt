@@ -93,6 +93,8 @@ let mutants : Array[Mutant] = [
   { file: "src/app/write.mbt", old: "count=ops.length()", new: "count=ops.length() + 1" },
   { file: "src/app/write.mbt", old: "guard dashboard.write is Busy(_) else {", new: "guard true else {" },
   { file: "src/app/write.mbt", old: "{ ..dashboard, write: Idle, }", new: "{ ..dashboard, write: Busy([]), }" },
+  { file: "src/app/format.mbt", old: "addresses.length() == 1", new: "addresses.length() <= 1" },
+  { file: "src/app/format.mbt", old: "sorted.sort()", new: "()" },
 ]
 
 /// Applies one mutant, runs the tests and restores the file, also on error

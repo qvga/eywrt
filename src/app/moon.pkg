@@ -1,5 +1,6 @@
 import {
   "jakob/eywrt/api",
+  "jakob/eywrt/domain",
   "jakob/eywrt/ubus",
   "jakob/eywrt/uci",
   "moonbit-community/rabbita",

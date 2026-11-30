@@ -1,0 +1,348 @@
+/* eywrt: ANSI Board.
+   The 16-colour VGA text palette on black, a dithered shade-ramp band,
+   double-line frames with the title set into the border. Dark only. */
+
+:root {
+  color-scheme: dark;
+  --black: #000000;
+  --blue: #0000aa;
+  --cyan: #00aaaa;
+  --grey: #aaaaaa;
+  --white: #ffffff;
+  --hi-cyan: #55ffff;
+  --yellow: #ffff55;
+  --green: #55ff55;
+  --magenta: #ff55ff;
+  --dark-red: #aa0000;
+  /* Cyan at low strength: row rules, row hover, disabled controls. */
+  --rule: #004848;
+  --hover: #001c1c;
+  --off: #003c3c;
+  /* One tile of the dither: two 2px cells each way. */
+  --dither: 4px;
+  font: 15px/1.6 ui-monospace, "JetBrains Mono", "Cascadia Mono",
+    "DejaVu Sans Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  background: var(--black);
+  color: var(--grey);
+  scrollbar-color: var(--cyan) var(--black);
+  scrollbar-width: thin;
+}
+
+body { margin: 0; min-height: 100vh; }
+h1, h2, p { margin: 0; }
+
+/* Inverse video, as a text screen selects. */
+::selection { background: var(--grey); color: var(--black); }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+/* ---- Band: solid blue, then three dither steps down to black ---- */
+
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4ch;
+  min-height: 96px;
+  padding: 12px 5ch;
+  color: var(--white);
+  background:
+    linear-gradient(90deg, var(--blue) 0 40%, transparent 40%),
+    repeating-conic-gradient(var(--blue) 0 25%, var(--black) 0 100%)
+      0 0 / var(--dither) var(--dither);
+  animation: draw-in 0.45s steps(18, end) both;
+}
+
+.band::before,
+.band::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20%;
+}
+
+/* Three quarters blue. */
+.band::before {
+  left: 40%;
+  background: repeating-conic-gradient(var(--black) 0 25%, var(--blue) 0 100%)
+    0 0 / var(--dither) var(--dither);
+}
+
+/* Half blue. The band's own ground, one quarter blue, shows after it. */
+.band::after {
+  left: 60%;
+  background: repeating-conic-gradient(var(--blue) 0 25%, var(--black) 0 50%)
+    0 0 / var(--dither) var(--dither);
+}
+
+.band > * { position: relative; z-index: 1; }
+.band h1 { flex: none; line-height: 0; }
+.band img { display: block; }
+
+.router {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 2ch;
+  line-height: 1.5;
+}
+
+.router strong { color: var(--white); }
+.router .release { color: var(--yellow); }
+.router .model { grid-column: 1 / -1; color: var(--hi-cyan); }
+
+/* The band is drawn once, left to right, in steps. */
+@keyframes draw-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes blink {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ---- Controls ---- */
+
+button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--black);
+  background: var(--cyan);
+  border: 0;
+  border-radius: 0;
+  padding: 3px 2ch;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover { background: var(--hi-cyan); }
+button:active { background: var(--yellow); }
+button:disabled { background: var(--off); color: var(--cyan); cursor: default; }
+button.quiet { background: var(--grey); }
+button.quiet:hover { background: var(--white); }
+button.quiet:active { background: var(--yellow); }
+
+input {
+  width: 100%;
+  font: inherit;
+  color: var(--white);
+  background: var(--blue);
+  border: 0;
+  border-radius: 0;
+  padding: 6px 1ch;
+  caret-color: var(--yellow);
+}
+
+/* Keep the field blue when the browser fills it in. */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--white);
+  box-shadow: 0 0 0 100px var(--blue) inset;
+}
+
+/* ---- Frames ---- */
+
+main {
+  display: grid;
+  gap: 36px;
+  padding: 40px 5ch 64px;
+}
+
+.frame {
+  position: relative;
+  max-width: 152ch;
+  border: 4px double var(--cyan);
+  padding: 22px 3ch 20px;
+}
+
+/* The title sits in the top border. */
+.frame > h2 {
+  position: absolute;
+  top: -2px;
+  left: 2ch;
+  transform: translateY(-50%);
+  padding: 0 1.5ch;
+  background: var(--black);
+  color: var(--yellow);
+  font-size: 1rem;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+}
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2ch;
+  margin-bottom: 14px;
+  color: var(--hi-cyan);
+}
+
+.summary { text-wrap: balance; }
+.status { margin-bottom: 12px; color: var(--hi-cyan); }
+
+.status::after {
+  content: "";
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  margin-left: 0.5ch;
+  vertical-align: -2px;
+  background: var(--hi-cyan);
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+
+.error {
+  margin-bottom: 12px;
+  padding: 4px 1ch;
+  background: var(--dark-red);
+  color: var(--white);
+}
+
+.bar .error { margin-bottom: 0; }
+
+/* ---- Device table ---- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th {
+  padding: 3px 3ch 3px 1ch;
+  background: var(--cyan);
+  color: var(--black);
+  text-align: left;
+  white-space: nowrap;
+}
+
+td {
+  padding: 7px 3ch 7px 1ch;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+
+tbody tr:hover td { background: var(--hover); }
+
+/* Column titles inside cells are for the stacked layout only. */
+td .label { display: none; }
+
+/* A title that is read out but not shown. */
+th .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+td.name { color: var(--white); }
+td.mac { color: var(--cyan); }
+td.action { width: 1%; padding-right: 1ch; text-align: right; }
+
+tr.reserved .reservation span:last-child { color: var(--green); }
+tr.pending .reservation span:last-child { color: var(--yellow); }
+tr.offline td.name { color: var(--grey); }
+tr.offline td:nth-child(4) { color: var(--magenta); }
+
+/* Reservation marks. The fill carries the state; the text repeats it. */
+.mark {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 1ch;
+  vertical-align: -1px;
+  border: 2px solid var(--grey);
+}
+
+.mark.reserved { background: var(--green); border-color: var(--green); }
+
+.mark.pending {
+  border-color: var(--yellow);
+  background: repeating-conic-gradient(var(--yellow) 0 25%, transparent 0 50%)
+    0 0 / var(--dither) var(--dither);
+}
+
+.mark.offline { border: 2px dotted var(--magenta); }
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 3ch;
+  margin-top: 14px;
+  font-size: 0.87rem;
+}
+
+/* ---- Log in ---- */
+
+.login { width: min(100%, 46ch); margin: 8vh auto 0; }
+.login form { display: grid; gap: 14px; }
+.login label { display: grid; gap: 4px; color: var(--hi-cyan); }
+.login button { justify-self: start; }
+.login .error { margin: 14px 0 0; }
+
+/* ---- Narrow screens: each row becomes a block of labelled values ---- */
+
+@media (max-width: 760px) {
+  .band {
+    flex-wrap: wrap;
+    gap: 8px 2ch;
+    min-height: 0;
+    padding: 12px 2ch;
+    background:
+      linear-gradient(90deg, var(--blue) 0 55%, transparent 55%),
+      repeating-conic-gradient(var(--blue) 0 25%, var(--black) 0 100%)
+        0 0 / var(--dither) var(--dither);
+  }
+
+  .band::before { left: 55%; width: 15%; }
+  .band::after { left: 70%; width: 15%; }
+  .band img { width: 116px; height: auto; }
+  .band .quiet { order: 2; margin-left: auto; }
+  .router { order: 3; flex-basis: 100%; grid-template-columns: 1fr; }
+
+  main { padding: 30px 2ch 48px; }
+  .frame { padding: 20px 2ch 12px; }
+  .bar { align-items: flex-start; }
+  button { min-height: 40px; }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table, tbody, tr, td { display: block; }
+  tr { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  tbody tr:hover td { background: none; }
+
+  td {
+    display: grid;
+    grid-template-columns: 14ch 1fr;
+    padding: 1px 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  td .label { display: block; color: var(--cyan); }
+  td.name { display: block; margin-bottom: 4px; font-weight: 700; }
+  td.name .label { display: none; }
+  td.reservation { grid-template-columns: 14ch auto 1fr; align-items: baseline; }
+  td.action { display: block; width: auto; padding: 10px 0 0; text-align: left; }
+  td.action button { width: 100%; min-height: 44px; }
+  td.action:empty { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band { animation: none; }
+  .status::after { animation: none; }
+}

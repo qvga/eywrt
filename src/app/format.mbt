@@ -8,3 +8,23 @@ fn format_lease(expires_in : Int32?) -> String {
     Some(seconds) => "\{seconds / 3600} h \{seconds % 3600 / 60} min"
   }
 }
+
+///|
+/// What a list of addresses covers: how many entries, from which address to
+/// which, and how many of them are reserved.
+fn summary_line(addresses : Array[@domain.Ipv4], reserved : Int32) -> String {
+  let count = if addresses.length() == 1 {
+    "1 entry"
+  } else {
+    "\{addresses.length()} entries"
+  }
+  let sorted = addresses.copy()
+  sorted.sort()
+  let parts = match sorted {
+    [] => [count]
+    [only] => [count, "\{only}"]
+    [first, .., last] => [count, "\{first} – \{last}"]
+  }
+  parts.push("\{reserved} reserved")
+  parts.join(" · ")
+}
