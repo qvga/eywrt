@@ -210,6 +210,8 @@ main {
 
 /* ---- Device table ---- */
 
+.table-wrap { overflow-x: auto; }
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -250,7 +252,9 @@ td.absent { color: var(--magenta); }
 tr.offline td.name { color: var(--grey); }
 
 /* A state, then the button that changes it. */
-td.state .note { margin-right: 2ch; }
+td.state { white-space: normal; }
+td.state .note { display: inline-block; max-width: 28ch; margin-right: 2ch; vertical-align: middle; }
+td.state .mark { vertical-align: middle; }
 td.state button { padding: 1px 1.5ch; }
 td.reserved .note { color: var(--green); }
 td.pending .note { color: var(--yellow); }
@@ -290,6 +294,43 @@ td.blocked .note { color: var(--red); font-weight: 700; }
   margin-top: 14px;
   font-size: 0.87rem;
 }
+
+/* ---- VLANs ---- */
+
+.vlans .summary { margin-bottom: 14px; color: var(--hi-cyan); }
+.vlan-table th.port, .vlan-table td.port { padding-right: 1ch; }
+.vlan-table td.name { font-weight: 700; }
+.vlan-table td.delete { width: 1%; text-align: right; padding-right: 1ch; }
+
+select {
+  font: inherit;
+  color: var(--grey);
+  background: var(--black);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 2px 0.5ch;
+  cursor: pointer;
+}
+
+select:hover { border-color: var(--cyan); }
+select:disabled { color: var(--off); cursor: default; }
+select.untagged { color: var(--green); border-color: var(--green); }
+select.tagged { color: var(--yellow); border-color: var(--yellow); }
+option { background: var(--black); color: var(--grey); }
+
+.vlan-form { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); }
+
+.vlan-form form {
+  display: grid;
+  grid-template-columns: 12ch 18ch 24ch auto;
+  gap: 4px 2ch;
+  align-items: end;
+}
+
+.vlan-form label { display: grid; gap: 4px; color: var(--hi-cyan); }
+.vlan-form button { min-height: 34px; justify-self: start; }
+.hint { margin-top: 10px; color: var(--grey); font-size: 0.87rem; }
+.vlan-form .error { margin: 12px 0 0; }
 
 /* ---- Log in ---- */
 
@@ -348,6 +389,12 @@ td.blocked .note { color: var(--red); font-weight: 700; }
   td.name { display: block; margin-bottom: 4px; font-weight: 700; }
   td.name .label { display: none; }
   td.state { grid-template-columns: 14ch auto 1fr; align-items: baseline; }
+  td.port { align-items: center; }
+  td.delete { display: block; width: auto; padding: 10px 0 0; text-align: left; }
+  td.delete button { width: 100%; min-height: 44px; }
+  td.delete:empty { display: none; }
+  .vlan-form form { grid-template-columns: 1fr; }
+  .vlan-form button { justify-self: stretch; min-height: 44px; }
   td.state button { grid-column: 1 / -1; margin: 8px 0 4px; min-height: 44px; }
 }
 

@@ -9,7 +9,8 @@
 | Network | A logical L3 interface with a subnet. | `network` section type `interface` |
 | Port | A physical switch port on the DSA bridge, for example `lan1`. | `network` section type `device`, option `ports` |
 | PortMode | How a Port carries a VLAN: `Untagged`, `Tagged` or `Off`. A Port is untagged in at most one VLAN. | `bridge-vlan` `ports` suffix (`:u*`, `:t`) |
-| Vlan | A VLAN id (1–4094) on `br-lan`, together with its Network, DHCP pool and firewall zone. | `bridge-vlan` + `interface` + `dhcp` + `zone` |
+| Vlan | A VLAN id (1–4094) on the bridge, with the network that uses it. eywrt creates each VLAN as an isolated network: interface, DHCP pool, firewall zone with DHCP and DNS rules, forwarding to wan. The first VLAN turns filtering on and puts the LAN on VLAN 1, untagged on every port. | `bridge-vlan` `eywrt_vlan_<id>` + `interface` + `dhcp` `eywrt_dhcp_<name>` + `zone` `eywrt_zone_<name>` + `rule`s + `forwarding` |
+| NetworkName | The name of a VLAN's network, also its firewall zone name: lower-case letter first, then a–z, 0–9, `_`, at most 11 characters. | `interface` section name |
 | WgInterface | A WireGuard interface on the router: private key, listen port and addresses. | `network` `interface` with `proto=wireguard` |
 | WgPeer | A remote WireGuard endpoint: public key and allowed IPs. | `network` section type `wireguard_<iface>` |
 | Session | A rpcd login session. Every ubus call carries its id. It expires after 5 minutes without use, and logout destroys it. | `session login` / `session destroy` |

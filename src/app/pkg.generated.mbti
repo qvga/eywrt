@@ -4,6 +4,7 @@ package "jakob/eywrt/app"
 // Values
 
 // Errors
+type Refused
 
 // Types and methods
 #derive(Eq)
@@ -19,6 +20,9 @@ type Msg
 
 #derive(Eq)
 type Remote[T]
+
+#derive(Eq)
+type VlanForm
 
 #derive(Eq)
 type Write

@@ -35,3 +35,24 @@ pub fn Cidr::netmask(self : Cidr) -> Ipv4 {
 pub impl Show for Cidr with fn output(self, logger) {
   logger.write_string("\{self.address}/\{self.prefix}")
 }
+
+///|
+/// The first address of the subnet: the address with the host bits cleared.
+pub fn Cidr::network(self : Cidr) -> Ipv4 {
+  { bits: self.address.bits & self.netmask().bits, }
+}
+
+///|
+/// The last address of the subnet: the address with the host bits set.
+pub fn Cidr::broadcast(self : Cidr) -> Ipv4 {
+  { bits: self.address.bits | self.netmask().bits.lnot(), }
+}
+
+///|
+/// Whether the two subnets share any address.
+pub fn Cidr::overlaps(self : Cidr, other : Cidr) -> Bool {
+  // Compare both under the shorter prefix, the larger of the two subnets.
+  let wider = if self.prefix <= other.prefix { self } else { other }
+  let mask = wider.netmask().bits
+  (self.address.bits & mask) == (other.address.bits & mask)
+}

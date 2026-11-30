@@ -18,9 +18,15 @@ pub fn board_request(@ubus.SessionId) -> @json.Json
 
 pub fn config_request(@ubus.SessionId) -> @json.Json
 
+pub fn create_vlan(Array[@uci.Section], id~ : @domain.VlanId, name~ : @domain.NetworkName, address~ : @domain.Cidr) -> Array[@uci.Section] raise VlanError
+
+pub fn delete_vlan(Array[@uci.Section], @domain.VlanId) -> Array[@uci.Section] raise VlanError
+
 pub fn devices_request(@ubus.SessionId) -> @json.Json
 
 pub fn is_blocked(Array[@uci.Section], @domain.Mac) -> Bool
+
+pub fn network_of(Array[@uci.Section], @domain.Ipv4) -> String?
 
 pub fn offline_reservations(Array[@uci.Section], Array[Device]) -> Array[Reservation]
 
@@ -34,11 +40,26 @@ pub fn reservation_for(Array[@uci.Section], @domain.Mac) -> Reservation?
 
 pub fn reserve(Array[@uci.Section], Device) -> Array[@uci.Section]
 
+pub fn set_port(Array[@uci.Section], @domain.VlanId, String, PortMode) -> Array[@uci.Section] raise VlanError
+
+pub fn switch_of(Array[@uci.Section]) -> Switch?
+
 pub fn unblock(Array[@uci.Section], @domain.Mac) -> Array[@uci.Section]
 
 pub fn unreserve(Array[@uci.Section], String) -> Array[@uci.Section]
 
 // Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror VlanError {
+  NoBridge
+  IdTaken(@domain.VlanId)
+  NameTaken(@domain.NetworkName)
+  AddressOverlaps(String)
+  NotAHostAddress(@domain.Cidr)
+  PrefixOutOfRange(@domain.Cidr)
+  UnknownVlan(@domain.VlanId)
+  NotManaged(@domain.VlanId)
+}
 
 // Types and methods
 #derive(Eq, @debug.Debug)
@@ -57,11 +78,35 @@ pub struct Device {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum PortMode {
+  Off
+  Untagged
+  Tagged
+}
+
+#derive(Eq, @debug.Debug)
 pub struct Reservation {
   section : String
   macs : Array[@domain.Mac]
   ipv4 : @domain.Ipv4
   name : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Switch {
+  bridge : String
+  ports : Array[String]
+  vlans : Array[Vlan]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Vlan {
+  id : @domain.VlanId
+  section : String
+  ports : Array[(String, PortMode)]
+  network : String?
+  address : @domain.Cidr?
+  managed : Bool
 }
 
 // Type aliases

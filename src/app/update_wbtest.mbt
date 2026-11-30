@@ -57,6 +57,7 @@ fn dashboard(hosts : Array[@uci.Section]) -> Dashboard raise {
     devices: Ready([laptop()]),
     config: Ready(hosts),
     write: Idle,
+    vlan_form: VlanForm::empty(),
   }
 }
 
@@ -292,4 +293,139 @@ test "refresh waits while a write is in progress" {
   assert_true(step(busy, RefreshDevices) == busy)
   let waiting = confirming()
   assert_true(step(waiting, RefreshDevices) == waiting)
+}
+
+///|
+/// The parts of the dev container's configuration that VLANs touch.
+fn lan_router() -> Array[@uci.Section] {
+  [
+    {
+      config: "network",
+      name: "cfg030f15",
+      kind: "device",
+      options: {
+        "name": Text("br-lan"),
+        "type": Text("bridge"),
+        "ports": List(["lan1", "lan2"]),
+      },
+    },
+    {
+      config: "network",
+      name: "lan",
+      kind: "interface",
+      options: {
+        "device": Text("br-lan"),
+        "proto": Text("static"),
+        "ipaddr": Text("192.168.1.1"),
+        "netmask": Text("255.255.255.0"),
+      },
+    },
+  ]
+}
+
+///|
+fn fill_vlan_form(
+  model : Model,
+  id : String,
+  name : String,
+  address : String,
+) -> Model {
+  step(
+    step(step(model, EditVlanId(id)), EditVlanName(name)),
+    EditVlanAddress(address),
+  )
+}
+
+///|
+test "creating a vlan from the form stages its sections and clears the form" {
+  let filled = fill_vlan_form(
+    LoggedIn(dashboard(lan_router())),
+    "20",
+    "guest",
+    "192.168.20.1/24",
+  )
+  guard step(filled, CreateVlan)
+    is LoggedIn({ write: Busy(ops), vlan_form, .. }) else {
+    fail("expected a write")
+  }
+  assert_true(ops.any(op => op is Add({ name: "eywrt_vlan_20", .. })))
+  assert_true(
+    ops.any(op => op is Add({ name: "guest", kind: "interface", .. })),
+  )
+  assert_true(vlan_form == VlanForm::empty())
+}
+
+///|
+test "form errors are shown and nothing is written" {
+  let base = LoggedIn(dashboard(lan_router()))
+  let cases = [
+    (
+      "0", "guest", "192.168.20.1/24", "VLAN ID must be a number from 1 to 4094.",
+    ),
+    (
+      "20", "Guest", "192.168.20.1/24", "Name must start with a lower-case letter and use only a–z, 0–9 and _, at most 11 characters.",
+    ),
+    (
+      "20", "guest", "192.168.20.1", "Router address must look like 192.168.20.1/24.",
+    ),
+    ("20", "lan", "192.168.20.1/24", "The name lan is used by another network."),
+    (
+      "20", "guest", "192.168.1.5/24", "192.168.1.5/24 overlaps the subnet of lan.",
+    ),
+  ]
+  for case in cases {
+    let (id, name, address, message) = case
+    let after = step(fill_vlan_form(base, id, name, address), CreateVlan)
+    guard after
+      is LoggedIn({ write: Idle, vlan_form: { error: Some(shown), .. }, .. }) else {
+      fail("expected an error for \{id} \{name} \{address}")
+    }
+    assert_eq(shown, message)
+  }
+}
+
+///|
+test "deleting a vlan and setting a port stage their changes" {
+  let config = @api.create_vlan(
+    lan_router(),
+    id=@domain.VlanId::parse("20"),
+    name=@domain.NetworkName::parse("guest"),
+    address=@domain.Cidr::parse("192.168.20.1/24"),
+  )
+  let base = LoggedIn(dashboard(config))
+  let twenty = @domain.VlanId::parse("20")
+  assert_true(
+    step(base, DeleteVlan(twenty))
+    is LoggedIn(
+      {
+        write: Busy([Delete(config="network", section="eywrt_vlan_20"), ..]),
+        ..
+      },
+    ),
+  )
+  assert_true(
+    step(base, SetPort(twenty, "lan2", Tagged))
+    is LoggedIn(
+      { write: Busy([Set(config="network", section="eywrt_vlan_20", ..)]), .. },
+    ),
+  )
+}
+
+///|
+test "vlan changes the router refuses show why and write nothing" {
+  // The LAN's VLAN 1 was not created by eywrt's create_vlan, so it stays.
+  let config = @api.create_vlan(
+    lan_router(),
+    id=@domain.VlanId::parse("20"),
+    name=@domain.NetworkName::parse("guest"),
+    address=@domain.Cidr::parse("192.168.20.1/24"),
+  )
+  let after = step(
+    LoggedIn(dashboard(config)),
+    DeleteVlan(@domain.VlanId::parse("1")),
+  )
+  guard after is LoggedIn({ write: WriteFailed(message), .. }) else {
+    fail("expected a message")
+  }
+  assert_eq(message, "VLAN 1 was not created by eywrt and stays.")
 }

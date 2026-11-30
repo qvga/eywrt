@@ -38,6 +38,21 @@ enum Write {
 }
 
 ///|
+/// The form that creates a VLAN. The fields stay text until Create.
+#derive(Eq)
+struct VlanForm {
+  id : String
+  name : String
+  address : String
+  error : String?
+}
+
+///|
+fn VlanForm::empty() -> VlanForm {
+  { id: "", name: "", address: "", error: None, }
+}
+
+///|
 /// Whether a write is on its way; no other change may start meanwhile.
 fn Write::in_progress(self : Write) -> Bool {
   self is (Busy(_) | Confirming(_, ..))
@@ -53,6 +68,7 @@ struct Dashboard {
   /// The sections of the dhcp, firewall and network configs.
   config : Remote[Array[@uci.Section]]
   write : Write
+  vlan_form : VlanForm
 }
 
 ///|
@@ -83,6 +99,13 @@ enum Msg {
   /// The three steps of a write, in order.
   Staged(Result[String, Error])
   Applied(Result[String, Error])
+  EditVlanId(String)
+  EditVlanName(String)
+  EditVlanAddress(String)
+  CreateVlan
+  DeleteVlan(@domain.VlanId)
+  /// Put a switch port into a VLAN in a mode.
+  SetPort(@domain.VlanId, String, @api.PortMode)
   /// Time to send the confirmation of an applied write.
   ConfirmNow
   Confirmed(Result[String, Error])

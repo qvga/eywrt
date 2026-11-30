@@ -8,4 +8,5 @@ pub(all) suberror ParseError {
   InvalidVlanId(String)
   InvalidWgKey(String)
   InvalidHostname(String)
+  InvalidNetworkName(String)
 }

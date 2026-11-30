@@ -53,6 +53,15 @@ fn update(model : Model, msg : Msg, emit : @cmd.Emit[Msg]) -> (Model, @cmd.Cmd) 
       change(dashboard, config => @api.block(config, mac, name?), emit)
     (LoggedIn(dashboard), Allow(mac)) =>
       change(dashboard, config => @api.unblock(config, mac), emit)
+    (
+      LoggedIn(dashboard),
+      EditVlanId(_)
+      | EditVlanName(_)
+      | EditVlanAddress(_)
+      | CreateVlan
+      | DeleteVlan(_)
+      | SetPort(_),
+    ) => update_vlans(dashboard, msg, emit)
     (LoggedIn(dashboard), Staged(reply)) => staged(dashboard, reply, emit)
     (LoggedIn(dashboard), Applied(reply)) => applied(dashboard, reply, emit)
     (LoggedIn(dashboard), ConfirmNow) => confirm_now(dashboard, emit)
@@ -97,6 +106,7 @@ fn logged_in(
           devices: Loading,
           config: Loading,
           write: Idle,
+          vlan_form: VlanForm::empty(),
         }),
         @rabbita.batch([
           post(

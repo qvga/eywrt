@@ -16,6 +16,7 @@ pub(all) suberror ParseError {
   InvalidVlanId(String)
   InvalidWgKey(String)
   InvalidHostname(String)
+  InvalidNetworkName(String)
 }
 
 // Types and methods
@@ -24,7 +25,10 @@ pub struct Cidr {
   address : Ipv4
   prefix : Int32
 }
+pub fn Cidr::broadcast(Self) -> Ipv4
 pub fn Cidr::netmask(Self) -> Ipv4
+pub fn Cidr::network(Self) -> Ipv4
+pub fn Cidr::overlaps(Self, Self) -> Bool
 pub fn Cidr::parse(StringView) -> Self raise ParseError
 pub impl Show for Cidr
 
@@ -49,6 +53,13 @@ pub struct Mac {
 pub fn Mac::compact(Self) -> String
 pub fn Mac::parse(StringView) -> Self raise ParseError
 pub impl Show for Mac
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct NetworkName {
+  // private fields
+}
+pub fn NetworkName::parse(StringView) -> Self raise ParseError
+pub impl Show for NetworkName
 
 #derive(Compare, Eq, Hash, @debug.Debug)
 pub struct VlanId {

@@ -109,7 +109,7 @@ fn dashboard_view(dashboard : Dashboard, emit : @cmd.Emit[Msg]) -> Html {
   }
   div(class="app", [
     band([router, button(class="quiet", on_click=emit(Logout), "Log out")]),
-    main_(devices_view(dashboard, emit)),
+    main_([devices_view(dashboard, emit), vlans_view(dashboard, emit)]),
   ])
 }
 
@@ -211,7 +211,10 @@ fn device_list(
   [
     bar,
     write_status(dashboard),
-    table([thead(tr(columns.map(title => th(scope=Col, title)))), tbody(rows)]),
+    div(
+      class="table-wrap",
+      table([thead(tr(columns.map(title => th(scope=Col, title)))), tbody(rows)]),
+    ),
     marks_key(),
   ]
 }
@@ -239,6 +242,7 @@ fn marks_key() -> Html {
 fn reservation_cell(
   device : @api.Device?,
   reservation : @api.Reservation?,
+  config : Array[@uci.Section],
   busy : Bool,
   emit : @cmd.Emit[Msg],
 ) -> Html {
@@ -254,7 +258,7 @@ fn reservation_cell(
     (Some(reservation), Some(device)) if reservation.ipv4 != device.ipv4 =>
       (
         "pending",
-        "Reserved: \{reservation.ipv4} at next renewal",
+        pending_note(config, reservation.ipv4, device.ipv4),
         remove_button(reservation, busy, emit),
       )
     (Some(reservation), None) =>
@@ -267,6 +271,22 @@ fn reservation_cell(
     span(class="note", note),
     action,
   ])
+}
+
+///|
+/// What a reservation for another address than the device has means. The
+/// device moves to it at its next renewal, unless the reserved address is on
+/// another network than the device: then dnsmasq does not use it at all.
+fn pending_note(
+  config : Array[@uci.Section],
+  reserved : @domain.Ipv4,
+  current : @domain.Ipv4,
+) -> String {
+  match (@api.network_of(config, reserved), @api.network_of(config, current)) {
+    (Some(there), Some(here)) if there != here =>
+      "Reserved: \{reserved} on \{there}; the device is on \{here}"
+    _ => "Reserved: \{reserved} at next renewal"
+  }
 }
 
 ///|
@@ -317,7 +337,9 @@ fn device_row(
     Some(config) => {
       let reservation = @api.reservation_for(config, device.mac)
       let blocked = @api.is_blocked(config, device.mac)
-      cells.push(reservation_cell(Some(device), reservation, busy, emit))
+      cells.push(
+        reservation_cell(Some(device), reservation, config, busy, emit),
+      )
       cells.push(access_cell(device.mac, device.name, blocked, busy, emit))
     }
   }
@@ -343,7 +365,7 @@ fn offline_row(
       text(reservation.macs.map(mac => "\{mac}").join(", ")),
     ]),
     cell(3, class="absent", [text("Not connected")]),
-    reservation_cell(None, Some(reservation), busy, emit),
+    reservation_cell(None, Some(reservation), [], busy, emit),
     access_cell(mac, reservation.name, blocked, busy, emit),
   ])
 }
@@ -356,7 +378,7 @@ fn blocked_row(mac : @domain.Mac, busy : Bool, emit : @cmd.Emit[Msg]) -> Html {
     cell(1, [text("—")]),
     cell(2, class="mac", [text("\{mac}")]),
     cell(3, class="absent", [text("Not connected")]),
-    reservation_cell(None, None, busy, emit),
+    reservation_cell(None, None, [], busy, emit),
     access_cell(mac, None, true, busy, emit),
   ])
 }
