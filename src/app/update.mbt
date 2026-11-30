@@ -49,6 +49,10 @@ fn update(model : Model, msg : Msg, emit : @cmd.Emit[Msg]) -> (Model, @cmd.Cmd) 
       change(dashboard, config => @api.reserve(config, device), emit)
     (LoggedIn(dashboard), Unreserve(section)) =>
       change(dashboard, config => @api.unreserve(config, section), emit)
+    (LoggedIn(dashboard), Block(mac, name)) =>
+      change(dashboard, config => @api.block(config, mac, name?), emit)
+    (LoggedIn(dashboard), Allow(mac)) =>
+      change(dashboard, config => @api.unblock(config, mac), emit)
     (LoggedIn(dashboard), Staged(reply)) => staged(dashboard, reply, emit)
     (LoggedIn(dashboard), Applied(reply)) => applied(dashboard, reply, emit)
     (LoggedIn(dashboard), Confirmed(reply)) => confirmed(dashboard, reply, emit)

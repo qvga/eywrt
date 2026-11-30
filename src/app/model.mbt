@@ -66,6 +66,10 @@ enum Msg {
   Reserve(@api.Device)
   /// Remove the reservation stored in the named section.
   Unreserve(String)
+  /// Reject everything the device sends through the router.
+  Block(@domain.Mac, String?)
+  /// Remove the block of a device.
+  Allow(@domain.Mac)
   /// The three steps of a write, in order.
   Staged(Result[String, Error])
   Applied(Result[String, Error])

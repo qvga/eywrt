@@ -144,7 +144,7 @@ fn write_status(dashboard : Dashboard) -> Html {
 /// The column titles, in order. They head the table on a wide screen and
 /// label each value when the rows are stacked on a narrow one.
 let columns : Array[String] = [
-  "Name", "IPv4 address", "MAC address", "Lease", "Reservation",
+  "Name", "IPv4 address", "MAC address", "Lease", "Reservation", "Access",
 ]
 
 ///|
@@ -161,18 +161,28 @@ fn device_list(
   refresh : Html,
   emit : @cmd.Emit[Msg],
 ) -> Array[Html] {
-  let hosts = match dashboard.config {
-    Ready(hosts) => Some(hosts)
+  let config = match dashboard.config {
+    Ready(config) => Some(config)
     _ => None
   }
   let busy = dashboard.write is Busy(_)
-  let offline = hosts
-    .map(hosts => @api.offline_reservations(hosts, devices))
+  let offline = config
+    .map(config => @api.offline_reservations(config, devices))
     .unwrap_or([])
-  let reserved = hosts
-    .map(hosts => {
+  // Blocked devices with neither a lease nor a reservation still need a row,
+  // or they could never be allowed again.
+  let offline_blocked = config
+    .map(config => {
+      @api.blocked_macs(config).filter(mac => {
+        !devices.any(device => device.mac == mac) &&
+        !offline.any(reservation => reservation.macs.contains(mac))
+      })
+    })
+    .unwrap_or([])
+  let reserved = config
+    .map(config => {
       devices
-      .filter(device => @api.reservation_for(hosts, device.mac) is Some(_))
+      .filter(device => @api.reservation_for(config, device.mac) is Some(_))
       .length()
     })
     .unwrap_or(0)
@@ -180,24 +190,25 @@ fn device_list(
   addresses.append(offline.map(reservation => reservation.ipv4))
   let summary = summary_line(addresses, reserved + offline.length())
   let bar = div(class="bar", [p(class="summary", summary), refresh])
-  guard !addresses.is_empty() else {
+  guard !(addresses.is_empty() && offline_blocked.is_empty()) else {
     return [bar, write_status(dashboard), p("No devices have a DHCP lease.")]
   }
-  let rows = devices.map(device => device_row(device, hosts, busy, emit))
-  rows.append(offline.map(reservation => offline_row(reservation, busy, emit)))
-  let head = columns.map(title => th(scope=Col, title))
-  head.push(th(scope=Col, span(class="label", "Action")))
+  let rows = devices.map(device => device_row(device, config, busy, emit))
+  rows.append(
+    offline.map(reservation => offline_row(reservation, config, busy, emit)),
+  )
+  rows.append(offline_blocked.map(mac => blocked_row(mac, busy, emit)))
   [
     bar,
     write_status(dashboard),
-    table([thead(tr(head)), tbody(rows)]),
+    table([thead(tr(columns.map(title => th(scope=Col, title)))), tbody(rows)]),
     marks_key(),
   ]
 }
 
 ///|
-/// The mark that shows a reservation state. Its fill carries the meaning,
-/// and the text beside it says the same, so colour is never the only signal.
+/// The mark that shows a state. Its fill carries the meaning, and the text
+/// beside it says the same, so colour is never the only signal.
 fn mark(state : String) -> Html {
   i(class="mark \{state}", "")
 }
@@ -209,64 +220,134 @@ fn marks_key() -> Html {
     span([mark("pending"), text("reserved, applies at next renewal")]),
     span([mark("none"), text("not reserved")]),
     span([mark("offline"), text("reserved, not connected")]),
+    span([mark("blocked"), text("blocked")]),
   ])
+}
+
+///|
+/// The reservation state of `mac` with the button that changes it.
+fn reservation_cell(
+  device : @api.Device?,
+  reservation : @api.Reservation?,
+  busy : Bool,
+  emit : @cmd.Emit[Msg],
+) -> Html {
+  let (state, note, action) = match (reservation, device) {
+    (None, Some(device)) =>
+      (
+        "none",
+        "Not reserved",
+        button(on_click=emit(Reserve(device)), disabled=busy, "Reserve address"),
+      )
+    (None, None) => ("none", "Not reserved", nothing)
+    // The device keeps its old address until it renews the lease.
+    (Some(reservation), Some(device)) if reservation.ipv4 != device.ipv4 =>
+      (
+        "pending",
+        "Reserved: \{reservation.ipv4} at next renewal",
+        remove_button(reservation, busy, emit),
+      )
+    (Some(reservation), None) =>
+      ("offline", "Reserved", remove_button(reservation, busy, emit))
+    (Some(reservation), Some(_)) =>
+      ("reserved", "Reserved", remove_button(reservation, busy, emit))
+  }
+  cell(4, class="state reservation \{state}", [
+    mark(state),
+    span(class="note", note),
+    action,
+  ])
+}
+
+///|
+/// Whether `mac` may use the router, with the button that changes it.
+fn access_cell(
+  mac : @domain.Mac,
+  name : String?,
+  blocked : Bool,
+  busy : Bool,
+  emit : @cmd.Emit[Msg],
+) -> Html {
+  if blocked {
+    cell(5, class="state access blocked", [
+      mark("blocked"),
+      span(class="note", "Blocked"),
+      button(on_click=emit(Allow(mac)), disabled=busy, "Allow"),
+    ])
+  } else {
+    cell(5, class="state access", [
+      mark("none"),
+      span(class="note", "Allowed"),
+      button(
+        class="quiet",
+        on_click=emit(Block(mac, name)),
+        disabled=busy,
+        "Block",
+      ),
+    ])
+  }
 }
 
 ///|
 /// A row for a device that has a lease now.
 fn device_row(
   device : @api.Device,
-  hosts : Array[@uci.Section]?,
+  config : Array[@uci.Section]?,
   busy : Bool,
   emit : @cmd.Emit[Msg],
 ) -> Html {
-  let reserve = button(
-    on_click=emit(Reserve(device)),
-    disabled=busy,
-    "Reserve address",
-  )
-  let (state, note, action) = match hosts {
-    None => ("none", "Loading…", nothing)
-    Some(hosts) =>
-      match @api.reservation_for(hosts, device.mac) {
-        None => ("none", "Not reserved", reserve)
-        // The device keeps its old address until it renews the lease.
-        Some(reservation) if reservation.ipv4 != device.ipv4 =>
-          (
-            "pending",
-            "Reserved: \{reservation.ipv4} at next renewal",
-            remove_button(reservation, busy, emit),
-          )
-        Some(reservation) =>
-          ("reserved", "Reserved", remove_button(reservation, busy, emit))
-      }
-  }
-  tr(class=state, [
+  let cells = [
     cell(0, class="name", [text(device.name.unwrap_or("(no name)"))]),
     cell(1, [text("\{device.ipv4}")]),
     cell(2, class="mac", [text("\{device.mac}")]),
     cell(3, [text(format_lease(device.expires_in))]),
-    cell(4, class="reservation", [mark(state), span(note)]),
-    td(class="action", action),
-  ])
+  ]
+  match config {
+    None => cells.push(cell(4, [text("Loading…")]))
+    Some(config) => {
+      let reservation = @api.reservation_for(config, device.mac)
+      let blocked = @api.is_blocked(config, device.mac)
+      cells.push(reservation_cell(Some(device), reservation, busy, emit))
+      cells.push(access_cell(device.mac, device.name, blocked, busy, emit))
+    }
+  }
+  tr(cells)
 }
 
 ///|
 /// A row for a reservation whose device has no lease now.
 fn offline_row(
   reservation : @api.Reservation,
+  config : Array[@uci.Section]?,
   busy : Bool,
   emit : @cmd.Emit[Msg],
 ) -> Html {
+  let mac = reservation.macs[0]
+  let blocked = config
+    .map(config => @api.is_blocked(config, mac))
+    .unwrap_or(false)
   tr(class="offline", [
     cell(0, class="name", [text(reservation.name.unwrap_or("(no name)"))]),
     cell(1, [text("\{reservation.ipv4}")]),
     cell(2, class="mac", [
       text(reservation.macs.map(mac => "\{mac}").join(", ")),
     ]),
-    cell(3, [text("Not connected")]),
-    cell(4, class="reservation", [mark("offline"), span("Reserved")]),
-    td(class="action", remove_button(reservation, busy, emit)),
+    cell(3, class="absent", [text("Not connected")]),
+    reservation_cell(None, Some(reservation), busy, emit),
+    access_cell(mac, reservation.name, blocked, busy, emit),
+  ])
+}
+
+///|
+/// A row for a blocked device that has neither a lease nor a reservation.
+fn blocked_row(mac : @domain.Mac, busy : Bool, emit : @cmd.Emit[Msg]) -> Html {
+  tr(class="offline", [
+    cell(0, class="name", [text("(no name)")]),
+    cell(1, [text("—")]),
+    cell(2, class="mac", [text("\{mac}")]),
+    cell(3, class="absent", [text("Not connected")]),
+    reservation_cell(None, None, busy, emit),
+    access_cell(mac, None, true, busy, emit),
   ])
 }
 
@@ -277,8 +358,9 @@ fn remove_button(
   emit : @cmd.Emit[Msg],
 ) -> Html {
   button(
+    class="quiet",
     on_click=emit(Unreserve(reservation.section)),
     disabled=busy,
-    "Remove reservation",
+    "Remove",
   )
 }

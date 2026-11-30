@@ -10,11 +10,17 @@ import {
 }
 
 // Values
+pub fn block(Array[@uci.Section], @domain.Mac, name? : String) -> Array[@uci.Section]
+
+pub fn blocked_macs(Array[@uci.Section]) -> Array[@domain.Mac]
+
 pub fn board_request(@ubus.SessionId) -> @json.Json
 
 pub fn config_request(@ubus.SessionId) -> @json.Json
 
 pub fn devices_request(@ubus.SessionId) -> @json.Json
+
+pub fn is_blocked(Array[@uci.Section], @domain.Mac) -> Bool
 
 pub fn offline_reservations(Array[@uci.Section], Array[Device]) -> Array[Reservation]
 
@@ -27,6 +33,8 @@ pub fn parse_devices(StringView) -> Array[Device] raise @ubus.UbusError
 pub fn reservation_for(Array[@uci.Section], @domain.Mac) -> Reservation?
 
 pub fn reserve(Array[@uci.Section], Device) -> Array[@uci.Section]
+
+pub fn unblock(Array[@uci.Section], @domain.Mac) -> Array[@uci.Section]
 
 pub fn unreserve(Array[@uci.Section], String) -> Array[@uci.Section]
 

@@ -95,6 +95,18 @@ let mutants : Array[Mutant] = [
   { file: "src/app/write.mbt", old: "{ ..dashboard, write: Idle, }", new: "{ ..dashboard, write: Busy([]), }" },
   { file: "src/app/format.mbt", old: "addresses.length() == 1", new: "addresses.length() <= 1" },
   { file: "src/app/format.mbt", old: "sorted.sort()", new: "()" },
+  { file: "src/api/blocks.mbt", old: "section.config == \"firewall\" &&\n", new: "true &&\n" },
+  { file: "src/api/blocks.mbt", old: "section.kind == \"rule\" &&", new: "true &&" },
+  { file: "src/api/blocks.mbt", old: "section.options.get(\"enabled\") != Some(Text(\"0\"))", new: "true" },
+  { file: "src/api/blocks.mbt", old: "guard section.name == block_section_name(mac) else", new: "guard true else" },
+  { file: "src/api/blocks.mbt", old: "\"proto\": Text(\"all\")", new: "\"proto\": Text(\"tcp\")" },
+  { file: "src/api/blocks.mbt", old: "\"target\": Text(\"REJECT\")", new: "\"target\": Text(\"ACCEPT\")" },
+  { file: "src/api/blocks.mbt", old: "\"src\": Text(\"*\")", new: "\"src\": Text(\"lan\")" },
+  { file: "src/api/blocks.mbt", old: "[..unblock(config, mac), rule]", new: "[..config, rule]" },
+  { file: "src/api/blocks.mbt", old: "!(section.config == \"firewall\" && section.name == block_section_name(mac))", new: "!(section.name == block_section_name(mac))" },
+  { file: "src/api/reservations.mbt", old: "host.config != \"dhcp\" ||", new: "false ||" },
+  { file: "src/api/reservations.mbt", old: "guard section.config == \"dhcp\" && section.kind == \"host\" else", new: "guard true else" },
+  { file: "src/api/config.mbt", old: "[\"dhcp\", \"firewall\", \"network\"]", new: "[\"dhcp\", \"network\", \"firewall\"]" },
 ]
 
 /// Applies one mutant, runs the tests and restores the file, also on error

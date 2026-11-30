@@ -14,6 +14,7 @@
   --green: #55ff55;
   --magenta: #ff55ff;
   --dark-red: #aa0000;
+  --red: #ff5555;
   /* Cyan at low strength: row rules, row hover, disabled controls. */
   --rule: #004848;
   --hover: #001c1c;
@@ -245,12 +246,15 @@ th .label {
 
 td.name { color: var(--white); }
 td.mac { color: var(--cyan); }
-td.action { width: 1%; padding-right: 1ch; text-align: right; }
-
-tr.reserved .reservation span:last-child { color: var(--green); }
-tr.pending .reservation span:last-child { color: var(--yellow); }
+td.absent { color: var(--magenta); }
 tr.offline td.name { color: var(--grey); }
-tr.offline td:nth-child(4) { color: var(--magenta); }
+
+/* A state, then the button that changes it. */
+td.state .note { margin-right: 2ch; }
+td.state button { padding: 1px 1.5ch; }
+td.reserved .note { color: var(--green); }
+td.pending .note { color: var(--yellow); }
+td.blocked .note { color: var(--red); font-weight: 700; }
 
 /* Reservation marks. The fill carries the state; the text repeats it. */
 .mark {
@@ -271,6 +275,13 @@ tr.offline td:nth-child(4) { color: var(--magenta); }
 }
 
 .mark.offline { border: 2px dotted var(--magenta); }
+
+.mark.blocked {
+  border-color: var(--red);
+  background:
+    linear-gradient(45deg, transparent 42%, var(--red) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--red) 42% 58%, transparent 58%);
+}
 
 .key {
   display: flex;
@@ -336,10 +347,8 @@ tr.offline td:nth-child(4) { color: var(--magenta); }
   td .label { display: block; color: var(--cyan); }
   td.name { display: block; margin-bottom: 4px; font-weight: 700; }
   td.name .label { display: none; }
-  td.reservation { grid-template-columns: 14ch auto 1fr; align-items: baseline; }
-  td.action { display: block; width: auto; padding: 10px 0 0; text-align: left; }
-  td.action button { width: 100%; min-height: 44px; }
-  td.action:empty { display: none; }
+  td.state { grid-template-columns: 14ch auto 1fr; align-items: baseline; }
+  td.state button { grid-column: 1 / -1; margin: 8px 0 4px; min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

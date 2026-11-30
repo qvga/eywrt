@@ -250,3 +250,16 @@ test "unreserve leaves a section of the same name in another config" {
   }
   assert_eq(@api.unreserve([a, rule], "a"), [rule])
 }
+
+///|
+test "a section outside dhcp hosts is never a reservation" {
+  let options : Map[String, @uci.Value] = {
+    "mac": Text("02:e4:00:00:00:01"),
+    "ip": Text("192.168.1.50"),
+  }
+  let other : Array[@uci.Section] = [
+    { config: "firewall", name: "x", kind: "host", options, },
+    { config: "dhcp", name: "y", kind: "domain", options, },
+  ]
+  assert_eq(@api.offline_reservations(other, []), [])
+}

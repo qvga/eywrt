@@ -204,3 +204,30 @@ test "config reply is stored in the dashboard" {
   }
   assert_eq(section.name, "s1")
 }
+
+///|
+test "blocking a device stages its firewall rule" {
+  let model = step(LoggedIn(dashboard([])), Block(laptop().mac, Some("laptop")))
+  guard model is LoggedIn({ write: Busy([Add(rule)]), .. }) else {
+    fail("expected one added rule")
+  }
+  assert_eq(rule.config, "firewall")
+  assert_eq(rule.name, "eywrt_block_02e400000001")
+}
+
+///|
+test "allowing a blocked device stages the delete of its rule" {
+  let config = @api.block([], laptop().mac)
+  let model = step(LoggedIn(dashboard(config)), Allow(laptop().mac))
+  assert_true(
+    model
+    is LoggedIn(
+      {
+        write: Busy(
+          [Delete(config="firewall", section="eywrt_block_02e400000001")],
+        ),
+        ..
+      },
+    ),
+  )
+}
