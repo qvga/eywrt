@@ -1,4 +1,5 @@
 import {
   "jakob/eywrt/domain",
   "jakob/eywrt/ubus",
+  "jakob/eywrt/uci",
 }

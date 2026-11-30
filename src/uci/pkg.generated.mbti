@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jakob/eywrt/uci"
+
+import {
+  "jakob/eywrt/ubus",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn apply_request(@ubus.SessionId, timeout~ : Int32) -> @json.Json
+
+pub fn confirm_request(@ubus.SessionId) -> @json.Json
+
+pub fn get_request(@ubus.SessionId, config~ : String, kind~ : String) -> @json.Json
+
+pub fn parse_sections(config~ : String, @json.Json) -> Array[Section] raise @ubus.UbusError
+
+pub fn plan(Array[Section], Array[Section]) -> Array[Op]
+
+pub fn revert_request(@ubus.SessionId, config~ : String) -> @json.Json
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Op {
+  Add(Section)
+  Set(config~ : String, section~ : String, values~ : Map[String, Value])
+  Unset(config~ : String, section~ : String, options~ : Array[String])
+  Delete(config~ : String, section~ : String)
+}
+pub fn Op::config(Self) -> String
+pub fn Op::request(Self, @ubus.SessionId) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Section {
+  config : String
+  name : String
+  kind : String
+  options : Map[String, Value]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  Text(String)
+  List(Array[String])
+}
+
+// Type aliases
+
+// Traits

@@ -20,6 +20,9 @@ type Msg
 #derive(Eq)
 type Remote[T]
 
+#derive(Eq)
+type Write
+
 // Type aliases
 
 // Traits

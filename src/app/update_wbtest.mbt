@@ -1,0 +1,203 @@
+///|
+/// An emitter for tests: commands are built but never run.
+let no_emit : @cmd.Emit[Msg] = @cmd.Emit(_ => @rabbita.none)
+
+///|
+fn step(model : Model, msg : Msg) -> Model {
+  update(model, msg, no_emit).0
+}
+
+///|
+/// A reply to a single call that succeeded without data.
+let ok : Result[String, Error] = Ok(
+  (
+    #|{"jsonrpc":"2.0","id":1,"result":[0]}
+  ),
+)
+
+///|
+/// The text of a reply to a single call that ended with the given ubus
+/// status code.
+fn status_reply(code : Int32) -> String {
+  "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[\{code}]}"
+}
+
+///|
+/// The text of a reply to a batch of one staged operation.
+fn staged_reply(code : Int32) -> String {
+  "[\{status_reply(code)}]"
+}
+
+///|
+let expired : Result[String, Error] = Ok(
+  (
+    #|{"jsonrpc":"2.0","id":1,"error":{"code":-32002,"message":"Access denied"}}
+  ),
+)
+
+///|
+/// The laptop of the dev container's fake clients, with a lease.
+fn laptop() -> @api.Device raise {
+  let reply =
+    #|[{"jsonrpc":"2.0","id":1,"result":[0,{"dhcp_leases":[{"expires":100,"hostname":"laptop","macaddr":"02:E4:00:00:00:01","ipaddr":"192.168.1.145"}]}]},{"jsonrpc":"2.0","id":2,"result":[0,{}]}]
+  @api.parse_devices(reply)[0]
+}
+
+///|
+/// A dashboard whose data has loaded, with the given host sections.
+fn dashboard(hosts : Array[@uci.Section]) -> Dashboard raise {
+  let session = @ubus.parse_login(
+    (
+      #|{"jsonrpc":"2.0","id":1,"result":[0,{"ubus_rpc_session":"5f2dd1e9f6941a431275459678af32aa"}]}
+    ),
+  )
+  {
+    session,
+    board: Loading,
+    devices: Ready([laptop()]),
+    hosts: Ready(hosts),
+    write: Idle,
+  }
+}
+
+///|
+/// A dashboard in the middle of the write that reserves the laptop.
+fn reserving() -> Model raise {
+  step(LoggedIn(dashboard([])), Reserve(laptop()))
+}
+
+///|
+test "reserving a device stages one new section and makes the write busy" {
+  guard reserving() is LoggedIn({ write: Busy([Add(section)]), .. }) else {
+    fail("expected a busy write with one add")
+  }
+  assert_eq(section.name, "eywrt_host_02e400000001")
+}
+
+///|
+test "reserving a device that is already reserved starts no write" {
+  let hosts = @api.reserve([], laptop())
+  let model = LoggedIn(dashboard(hosts))
+  assert_true(step(model, Reserve(laptop())) == model)
+}
+
+///|
+test "removing a reservation stages the delete of its section" {
+  let hosts = @api.reserve([], laptop())
+  let model = step(
+    LoggedIn(dashboard(hosts)),
+    Unreserve("eywrt_host_02e400000001"),
+  )
+  assert_true(
+    model
+    is LoggedIn(
+      {
+        write: Busy([Delete(config="dhcp", section="eywrt_host_02e400000001")]),
+        ..
+      },
+    ),
+  )
+}
+
+///|
+test "no change starts before the reservations have loaded" {
+  let model = LoggedIn({ ..dashboard([]), hosts: Loading, })
+  assert_true(step(model, Reserve(laptop())) == model)
+}
+
+///|
+test "second change is ignored while a write is busy" {
+  // The router has one reservation, `nas`. While the write that reserves the
+  // laptop is busy, removing `nas` must not replace the operations in flight.
+  let nas : @uci.Section = {
+    config: "dhcp",
+    name: "nas",
+    kind: "host",
+    options: { "mac": Text("aa:bb:cc:00:11:22"), "ip": Text("192.168.1.20") },
+  }
+  let busy = step(LoggedIn(dashboard([nas])), Reserve(laptop()))
+  assert_true(busy is LoggedIn({ write: Busy([Add(_)]), .. }))
+  assert_true(step(busy, Unreserve("nas")) == busy)
+}
+
+///|
+test "write stays busy until the router confirmed it, then is idle" {
+  let busy = reserving()
+  let after_stage = step(busy, Staged(Ok(staged_reply(0))))
+  assert_true(after_stage == busy)
+  let after_apply = step(after_stage, Applied(ok))
+  assert_true(after_apply == busy)
+  assert_true(step(after_apply, Confirmed(ok)) is LoggedIn({ write: Idle, .. }))
+}
+
+///|
+test "failure in any step ends the write with a message" {
+  let busy = reserving()
+  // Status 4: the router did not find a section the operation names.
+  assert_true(
+    step(busy, Staged(Ok(staged_reply(4))))
+    is LoggedIn({ write: WriteFailed(_), .. }),
+  )
+  assert_true(
+    step(busy, Applied(Ok(status_reply(5))))
+    is LoggedIn({ write: WriteFailed(_), .. }),
+  )
+  assert_true(
+    step(busy, Confirmed(Ok(status_reply(5))))
+    is LoggedIn({ write: WriteFailed(_), .. }),
+  )
+  let no_connection : Result[String, Error] = Err(
+    @ubus.Malformed("no connection"),
+  )
+  assert_true(
+    step(busy, Applied(no_connection))
+    is LoggedIn({ write: WriteFailed(_), .. }),
+  )
+}
+
+///|
+test "new change can start after a failed write" {
+  let failed = step(reserving(), Staged(Ok(staged_reply(4))))
+  assert_true(
+    step(failed, Reserve(laptop())) is LoggedIn({ write: Busy(_), .. }),
+  )
+}
+
+///|
+test "expired session during a write returns to the login form" {
+  let busy = reserving()
+  for msg in [Staged(expired), Applied(expired), Confirmed(expired)] {
+    assert_true(step(busy, msg) is LoggedOut({ error: Some(_), .. }))
+  }
+}
+
+///|
+test "write replies are ignored when no write is busy" {
+  let idle = LoggedIn(dashboard([]))
+  for
+    msg in [
+      Staged(Ok(staged_reply(0))),
+      Applied(ok),
+      Confirmed(ok),
+      Confirmed(Ok(status_reply(5))),
+    ] {
+    assert_true(step(idle, msg) == idle)
+  }
+}
+
+///|
+test "hosts reply is stored in the dashboard" {
+  let reply : Result[String, Error] = Ok(
+    (
+      #|{"jsonrpc":"2.0","id":1,"result":[0,{"values":{"s1":{".type":"host",".name":"s1",".index":4,"mac":"02:e4:00:00:00:01","ip":"192.168.1.50"}}}]}
+    ),
+  )
+  let model = step(
+    LoggedIn({ ..dashboard([]), hosts: Loading, }),
+    HostsReplied(reply),
+  )
+  guard model is LoggedIn({ hosts: Ready([section]), .. }) else {
+    fail("expected one host section")
+  }
+  assert_eq(section.name, "s1")
+}
