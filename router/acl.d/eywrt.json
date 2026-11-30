@@ -1,0 +1,20 @@
+{
+	"eywrt": {
+		"description": "eywrt web UI: devices, VLAN and WireGuard",
+		"read": {
+			"ubus": {
+				"luci-rpc": [ "getDHCPLeases", "getHostHints", "getNetworkDevices" ],
+				"network.interface": [ "dump" ],
+				"system": [ "board" ],
+				"uci": [ "get", "changes" ]
+			},
+			"uci": [ "network", "dhcp", "firewall", "wireless" ]
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "set", "add", "delete", "commit", "revert", "apply", "confirm", "rollback" ]
+			},
+			"uci": [ "network", "dhcp", "firewall", "wireless" ]
+		}
+	}
+}
