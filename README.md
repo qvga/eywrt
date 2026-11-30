@@ -10,6 +10,6 @@ cd dev/openwrt && docker compose up -d --build
 
 - UI: http://127.0.0.1:8088/eywrt/ (serves `dist/`)
 - ubus: http://127.0.0.1:8088/ubus
-- LuCI-free; login `root` / `eywrt-dev` (dev only)
+- Login `root` / `eywrt-dev` (dev only)
 
 The container has no real switch. `br-lan` uses veth ports `lan1`–`lan4` in place of DSA ports. Docker's `eth0` is kept as a separate `mgmt` interface.
