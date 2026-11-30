@@ -7,11 +7,15 @@ import {
 }
 
 // Values
+pub fn batch(Array[@json.Json]) -> @json.Json
+
 pub fn call(SessionId, String, String, @json.Json) -> @json.Json
 
 pub fn login(username~ : String, password~ : String) -> @json.Json
 
 pub fn logout(SessionId) -> @json.Json
+
+pub fn parse_batch(StringView, count~ : Int32) -> Array[@json.Json] raise UbusError
 
 pub fn parse_login(StringView) -> SessionId raise UbusError
 

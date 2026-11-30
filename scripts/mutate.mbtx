@@ -51,6 +51,20 @@ let mutants : Array[Mutant] = [
   { file: "src/ubus/session.mbt", old: "\"session\", \"destroy\"", new: "\"session\", \"list\"" },
   { file: "src/api/board.mbt", old: "\"system\", \"board\"", new: "\"system\", \"info\"" },
   { file: "src/api/board.mbt", old: "\"description\": String(release)", new: "\"version\": String(release)" },
+  { file: "src/ubus/batch.mbt", old: "index + 1", new: "index" },
+  { file: "src/ubus/batch.mbt", old: "id >= 1 &&", new: "id >= 0 &&" },
+  { file: "src/ubus/batch.mbt", old: "id <= count &&", new: "true &&" },
+  { file: "src/ubus/batch.mbt", old: "!by_id.contains(id)", new: "true" },
+  { file: "src/ubus/batch.mbt", old: "by_id.length() == count", new: "by_id.length() <= count" },
+  { file: "src/ubus/batch.mbt", old: "ignore(reply_data(reply))", new: "()" },
+  { file: "src/api/devices.mbt", old: "\"getDHCPLeases\"", new: "\"getDHCP6Leases\"" },
+  { file: "src/api/devices.mbt", old: "devices.sort_by_key(device => device.ipv4)", new: "()" },
+  { file: "src/api/devices.mbt", old: "_ => names.get(mac)", new: "_ => None" },
+  { file: "src/api/devices.mbt", old: "Some(hostname)", new: "names.get(mac)" },
+  { file: "src/api/devices.mbt", old: "Some(seconds.to_int())", new: "None" },
+  { file: "src/app/format.mbt", old: "seconds < 60 =>", new: "seconds <= 60 =>" },
+  { file: "src/app/format.mbt", old: "seconds < 3600 =>", new: "seconds <= 3600 =>" },
+  { file: "src/app/format.mbt", old: "seconds % 3600 / 60", new: "seconds / 60" },
 ]
 
 /// Applies one mutant, runs the tests and restores the file, also on error

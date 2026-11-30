@@ -11,6 +11,11 @@ RUN mkdir -p /var/lock \
 # Dev-only root password. Never reuse it on a real router.
 RUN printf 'eywrt-dev\neywrt-dev\n' | passwd root
 
+# procd starts dnsmasq inside ujail, which needs namespaces Docker does not
+# grant, so dnsmasq crash-loops. Without the ujail binary procd runs it unjailed.
+RUN mv /sbin/ujail /sbin/ujail.disabled
+
+COPY dev/openwrt/eywrt-fake-clients /usr/sbin/eywrt-fake-clients
 COPY router/acl.d/eywrt.json /usr/share/rpcd/acl.d/eywrt.json
 COPY dev/openwrt/99-eywrt-dev /etc/uci-defaults/99-eywrt-dev
 

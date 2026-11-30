@@ -30,9 +30,19 @@ pub fn call(
 ///|
 /// The data of a ubus reply. A successful call without data gives `{}`.
 pub fn parse_reply(text : StringView) -> Json raise UbusError {
-  let reply = @json.parse(text) catch {
+  reply_data(parse_json(text))
+}
+
+///|
+fn parse_json(text : StringView) -> Json raise UbusError {
+  @json.parse(text) catch {
     _ => raise Malformed("reply is not JSON")
   }
+}
+
+///|
+/// The data of one JSON-RPC reply object, or the error it carries.
+fn reply_data(reply : Json) -> Json raise UbusError {
   match reply {
     { "result": [Number(code, ..), ..], .. } if code != 0 =>
       raise CallFailed(status_of(code.to_int()))

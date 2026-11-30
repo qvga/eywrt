@@ -1,0 +1,27 @@
+#!/bin/sh
+# Simulated LAN clients for the eywrt dev container.
+# Each client is the far end (lanNp) of a veth pair whose near end (lanN) is a
+# br-lan port. udhcpc asks dnsmasq for a lease the way a real device would;
+# `-s /bin/true` keeps the address off the container's own interfaces.
+# Running it again renews the same leases (fixed MACs), so it is safe to repeat.
+# Usage: docker exec eywrt-openwrt eywrt-fake-clients
+
+client() {
+	port=$1 mac=$2 name=$3
+	ip link set "$port" down
+	ip link set "$port" address "$mac"
+	ip link set "$port" up
+	sleep 1
+	if [ -n "$name" ]; then
+		udhcpc -i "$port" -n -q -t 5 -x "hostname:$name" -s /bin/true >/dev/null 2>&1
+	else
+		udhcpc -i "$port" -n -q -t 5 -s /bin/true >/dev/null 2>&1
+	fi || echo "no lease for $port ($mac)" >&2
+}
+
+client lan1p 02:e4:00:00:00:01 laptop
+client lan2p 02:e4:00:00:00:02 printer
+client lan3p 02:e4:00:00:00:03 living-room-tv
+client lan4p 02:e4:00:00:00:04 ""
+
+cat /tmp/dhcp.leases

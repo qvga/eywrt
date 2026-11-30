@@ -4,22 +4,30 @@ using @html {
   div,
   form,
   h1,
+  h2,
   header,
   input,
   label,
   main_,
   nothing,
   p,
+  section,
   small,
   strong,
+  table,
+  tbody,
+  td,
   text,
+  th,
+  thead,
+  tr,
 }
 
 ///|
 fn view(model : Model, emit : @cmd.Emit[Msg]) -> Html {
   match model {
     LoggedOut(login) => login_view(login, emit)
-    LoggedIn(board~, ..) => dashboard_view(board, emit)
+    LoggedIn(dashboard) => dashboard_view(dashboard, emit)
   }
 }
 
@@ -68,18 +76,62 @@ fn login_view(login : Login, emit : @cmd.Emit[Msg]) -> Html {
 }
 
 ///|
-fn dashboard_view(board : @api.Board?, emit : @cmd.Emit[Msg]) -> Html {
-  let router = match board {
-    Some(board) =>
+fn dashboard_view(dashboard : Dashboard, emit : @cmd.Emit[Msg]) -> Html {
+  let router = match dashboard.board {
+    Ready(board) =>
       div([
         strong(board.hostname),
         text(" · \{board.release}"),
         div(small(board.model)),
       ])
-    None => div(small("Loading router information…"))
+    Loading => div(small("Loading router information…"))
+    Failed(message) => div(class="error", message)
   }
   div([
     header([router, button(on_click=emit(Logout), "Log out")]),
-    main_([p("Logged in.")]),
+    main_([devices_view(dashboard.devices, emit)]),
+  ])
+}
+
+///|
+fn devices_view(
+  devices : Remote[Array[@api.Device]],
+  emit : @cmd.Emit[Msg],
+) -> Html {
+  let body = match devices {
+    Loading => p("Loading devices…")
+    Failed(message) => p(class="error", message)
+    Ready([]) => p("No devices have a DHCP lease.")
+    Ready(devices) =>
+      div(
+        class="table-wrap",
+        table([
+          thead(
+            tr([th("Name"), th("IPv4 address"), th("MAC address"), th("Lease")]),
+          ),
+          tbody(devices.map(device_row)),
+        ]),
+      )
+  }
+  section([
+    div(class="section-head", [
+      h2("Devices"),
+      button(
+        on_click=emit(RefreshDevices),
+        disabled=devices is Loading,
+        "Refresh",
+      ),
+    ]),
+    body,
+  ])
+}
+
+///|
+fn device_row(device : @api.Device) -> Html {
+  tr([
+    td(device.name.unwrap_or("(no name)")),
+    td("\{device.ipv4}"),
+    td(class="mono", "\{device.mac}"),
+    td(format_lease(device.expires_in)),
   ])
 }

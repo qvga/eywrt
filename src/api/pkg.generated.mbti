@@ -2,6 +2,7 @@
 package "jakob/eywrt/api"
 
 import {
+  "jakob/eywrt/domain",
   "jakob/eywrt/ubus",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
@@ -10,7 +11,11 @@ import {
 // Values
 pub fn board_request(@ubus.SessionId) -> @json.Json
 
+pub fn devices_request(@ubus.SessionId) -> @json.Json
+
 pub fn parse_board(@json.Json) -> Board raise @ubus.UbusError
+
+pub fn parse_devices(StringView) -> Array[Device] raise @ubus.UbusError
 
 // Errors
 
@@ -20,6 +25,14 @@ pub struct Board {
   hostname : String
   model : String
   release : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Device {
+  mac : @domain.Mac
+  ipv4 : @domain.Ipv4
+  name : String?
+  expires_in : Int32?
 }
 
 // Type aliases
