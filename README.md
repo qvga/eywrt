@@ -13,3 +13,13 @@ cd dev/openwrt && docker compose up -d --build
 - Login `root` / `eywrt-dev` (dev only)
 
 The container has no real switch. `br-lan` uses veth ports `lan1`–`lan4` in place of DSA ports. Docker's `eth0` is kept as a separate `mgmt` interface.
+
+## Build
+
+Requires [MoonBit](https://www.moonbitlang.com/download/).
+
+```sh
+moon run scripts/build.mbtx   # release JS build, then copies web/index.html + app.js into dist/
+```
+
+With the dev container running, open http://127.0.0.1:8088/eywrt/.

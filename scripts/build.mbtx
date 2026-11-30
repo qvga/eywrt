@@ -1,0 +1,28 @@
+----
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/shell",
+}
+----
+
+// Build the UI for the browser and assemble dist/ (served at /eywrt/ by the
+// dev container, copied to /www/eywrt/ on a router).
+// Run from the module root: moon run scripts/build.mbtx
+
+let bundle = "_build/js/release/build/app/app.js"
+
+let files : Array[(String, String)] = [
+  ("web/index.html", "dist/index.html"),
+  (bundle, "dist/app.js"),
+]
+
+async fn main {
+  @shell.Cmd("moon", ["build", "--target", "js", "--release"]).run()
+  @fs.mkdir("dist", recursive=true, allow_exist=true)
+  for pair in files {
+    let (src, dst) = pair
+    @fs.write_file(dst, @fs.read_file(src))
+    println("\{src} -> \{dst}")
+  }
+}
