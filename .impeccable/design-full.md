@@ -18,6 +18,7 @@ A BBS ANSI screen: the 16-colour VGA text palette on true black, a dithered shad
 | `--green` | `#55ff55` | reservation in effect |
 | `--magenta` | `#ff55ff` | not connected |
 | `--dark-red` | `#aa0000` | error bar (white text) |
+| `--red` | `#ff5555` | blocked |
 | `--grey` / `--white` | `#aaaaaa` / `#ffffff` | values / names |
 | `--rule`, `--hover`, `--off` | `#004848`, `#001c1c`, `#003c3c` | cyan at low strength: row rules, row hover, disabled buttons |
 
@@ -34,7 +35,7 @@ One system monospace stack, 15px/1.6, tabular numerals. No webfont: the router s
 - **Buttons**: black bold text on cyan, square. Hover bright cyan, pressed yellow, disabled dark cyan. `.quiet` is grey (Log out).
 - **Inputs**: white on blue, yellow caret, no border.
 - **Table**: inverse-video header (black on cyan), hairline row rules, hover tint. Below 760px each row becomes a block of labelled values with a full-width action button; labels come from the same list as the column heads (`columns` in `src/app/view.mbt`).
-- **Reservation marks** (`.mark`): solid green = reserved; yellow dither = reserved, applies at next renewal; hollow grey = not reserved; dotted magenta = reserved, not connected. The text beside the mark always says the same.
+- **State cells** (`td.state`): mark, state text, then the button that changes it. Reservation: solid green = reserved; yellow dither = reserved, applies at next renewal; hollow grey = not reserved; dotted magenta = reserved, not connected. Access: hollow grey = allowed; red cross = blocked. The text beside the mark always says the same. Buttons that undo or restrict (Remove, Block) are `.quiet` grey; the one that restores (Allow) is cyan.
 - **Status**: "Saving…" with a blinking block; errors as a dark-red bar.
 
 ## Browser surfaces

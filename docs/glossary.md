@@ -5,7 +5,7 @@
 | Device | A client seen by the router, identified by its MAC address. | `luci-rpc getHostHints` |
 | Lease | A dynamic DHCP address given to a Device. Read-only. | `luci-rpc getDHCPLeases` |
 | Reservation | A fixed IPv4 address for one or more MAC addresses. A device keeps its current address until it renews its lease. | `dhcp` section type `host` with `mac` and `ip`; sections eywrt creates are named `eywrt_host_<mac>` |
-| Block | A firewall rule that rejects all traffic from a MAC. Allowing a device removes the rule. | `firewall` section type `rule`, named `eywrt_block_<mac>` |
+| Block | A firewall rule that rejects everything a MAC sends through the router (all protocols, any zone to any zone). The device can still reach the router itself for DHCP and DNS. Allowing a device removes the rule. Only rules eywrt made are read or changed. | `firewall` section type `rule`, named `eywrt_block_<mac>` |
 | Network | A logical L3 interface with a subnet. | `network` section type `interface` |
 | Port | A physical switch port on the DSA bridge, for example `lan1`. | `network` section type `device`, option `ports` |
 | PortMode | How a Port carries a VLAN: `Untagged`, `Tagged` or `Off`. A Port is untagged in at most one VLAN. | `bridge-vlan` `ports` suffix (`:u*`, `:t`) |
