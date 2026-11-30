@@ -131,7 +131,7 @@ fn devices_view(dashboard : Dashboard, emit : @cmd.Emit[Msg]) -> Html {
 ///|
 /// What the user needs to know about saving and about missing data.
 fn write_status(dashboard : Dashboard) -> Html {
-  match (dashboard.write, dashboard.hosts) {
+  match (dashboard.write, dashboard.config) {
     (Busy(_), _) => p(class="status", "Saving…")
     (WriteFailed(message), _) => p(class="error", message)
     (Idle, Failed(message)) =>
@@ -161,7 +161,7 @@ fn device_list(
   refresh : Html,
   emit : @cmd.Emit[Msg],
 ) -> Array[Html] {
-  let hosts = match dashboard.hosts {
+  let hosts = match dashboard.config {
     Ready(hosts) => Some(hosts)
     _ => None
   }

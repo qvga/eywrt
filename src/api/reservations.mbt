@@ -12,20 +12,6 @@ pub struct Reservation {
 }
 
 ///|
-/// The request body that reads all `host` sections.
-pub fn hosts_request(session : @ubus.SessionId) -> Json {
-  @uci.get_request(session, config="dhcp", kind="host")
-}
-
-///|
-/// The `host` sections in a reply to `hosts_request`.
-pub fn parse_hosts(
-  text : StringView,
-) -> Array[@uci.Section] raise @ubus.UbusError {
-  @uci.parse_sections(config="dhcp", @ubus.parse_reply(text))
-}
-
-///|
 /// The reservation that covers `mac`, if a host section has one.
 pub fn reservation_for(
   hosts : Array[@uci.Section],
@@ -44,6 +30,7 @@ pub fn reservation_for(
 /// A host section is a reservation when it has an address and a MAC.
 /// Other host sections exist: name-only entries, or `ip 'ignore'`.
 fn reservation_of(section : @uci.Section) -> Reservation? {
+  guard section.config == "dhcp" && section.kind == "host" else { return None }
   guard section.options.get("ip") is Some(Text(ip_text)) else { return None }
   let ipv4 = @domain.Ipv4::parse(ip_text) catch { _ => return None }
   // dnsmasq accepts several MACs: as a list, or space-separated in one string.
@@ -101,7 +88,7 @@ pub fn unreserve(
   hosts : Array[@uci.Section],
   section : String,
 ) -> Array[@uci.Section] {
-  hosts.filter(host => host.name != section)
+  hosts.filter(host => host.config != "dhcp" || host.name != section)
 }
 
 ///|

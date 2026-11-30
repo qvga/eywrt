@@ -36,38 +36,6 @@ fn show(reservation : @api.Reservation?) -> String {
 }
 
 ///|
-test "hosts request reads the host sections of dhcp" {
-  let session = @ubus.parse_login(
-    (
-      #|{"jsonrpc":"2.0","id":1,"result":[0,{"ubus_rpc_session":"5f2dd1e9f6941a431275459678af32aa"}]}
-    ),
-  )
-  guard @api.hosts_request(session) is { "params": params, .. } else {
-    fail("not a call")
-  }
-  json_inspect(params, content=[
-    "5f2dd1e9f6941a431275459678af32aa",
-    "uci",
-    "get",
-    { "config": "dhcp", "type": "host" },
-  ])
-}
-
-///|
-test "hosts reply gives the host sections" {
-  // Recorded from the container after one reservation was applied.
-  let reply =
-    #|{"jsonrpc":"2.0","id":1,"result":[0,{"values":{"eywrt_host_02e400000001":{".anonymous":false,".type":"host",".name":"eywrt_host_02e400000001",".index":4,"mac":"02:e4:00:00:00:01","ip":"192.168.1.50","name":"laptop"}}}]}
-  assert_eq(@api.parse_hosts(reply), [
-    host_section("eywrt_host_02e400000001", {
-      "mac": Text("02:e4:00:00:00:01"),
-      "ip": Text("192.168.1.50"),
-      "name": Text("laptop"),
-    }),
-  ])
-}
-
-///|
 test "reservation is found by mac in any notation" {
   let mac = @domain.Mac::parse("02:e4:00:00:00:01")
   let cases : Array[@uci.Value] = [
@@ -266,4 +234,19 @@ test "reserve changes only the section of that device" {
       "ip": Text("192.168.1.200"),
     }),
   ])
+}
+
+///|
+test "unreserve leaves a section of the same name in another config" {
+  let a = host_section("a", {
+    "mac": Text("02:e4:00:00:00:01"),
+    "ip": Text("192.168.1.50"),
+  })
+  let rule : @uci.Section = {
+    config: "firewall",
+    name: "a",
+    kind: "rule",
+    options: {},
+  }
+  assert_eq(@api.unreserve([a, rule], "a"), [rule])
 }

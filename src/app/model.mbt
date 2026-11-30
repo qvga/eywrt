@@ -40,8 +40,8 @@ struct Dashboard {
   session : @ubus.SessionId
   board : Remote[@api.Board]
   devices : Remote[Array[@api.Device]]
-  /// The `host` sections of the dhcp config: the source of reservations.
-  hosts : Remote[Array[@uci.Section]]
+  /// The sections of the dhcp, firewall and network configs.
+  config : Remote[Array[@uci.Section]]
   write : Write
 }
 
@@ -61,7 +61,7 @@ enum Msg {
   BoardReplied(Result[String, Error])
   RefreshDevices
   DevicesReplied(Result[String, Error])
-  HostsReplied(Result[String, Error])
+  ConfigReplied(Result[String, Error])
   /// Give the device a reservation for the address it has now.
   Reserve(@api.Device)
   /// Remove the reservation stored in the named section.

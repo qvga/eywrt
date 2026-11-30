@@ -55,7 +55,7 @@ fn dashboard(hosts : Array[@uci.Section]) -> Dashboard raise {
     session,
     board: Loading,
     devices: Ready([laptop()]),
-    hosts: Ready(hosts),
+    config: Ready(hosts),
     write: Idle,
   }
 }
@@ -101,7 +101,7 @@ test "removing a reservation stages the delete of its section" {
 
 ///|
 test "no change starts before the reservations have loaded" {
-  let model = LoggedIn({ ..dashboard([]), hosts: Loading, })
+  let model = LoggedIn({ ..dashboard([]), config: Loading, })
   assert_true(step(model, Reserve(laptop())) == model)
 }
 
@@ -186,17 +186,20 @@ test "write replies are ignored when no write is busy" {
 }
 
 ///|
-test "hosts reply is stored in the dashboard" {
+test "config reply is stored in the dashboard" {
+  // One host section in dhcp; firewall and network are empty.
   let reply : Result[String, Error] = Ok(
     (
-      #|{"jsonrpc":"2.0","id":1,"result":[0,{"values":{"s1":{".type":"host",".name":"s1",".index":4,"mac":"02:e4:00:00:00:01","ip":"192.168.1.50"}}}]}
+      #|[{"jsonrpc":"2.0","id":1,"result":[0,{"values":{"s1":{".type":"host",".name":"s1",".index":4,"mac":"02:e4:00:00:00:01","ip":"192.168.1.50"}}}]},
+      #| {"jsonrpc":"2.0","id":2,"result":[0,{"values":{}}]},
+      #| {"jsonrpc":"2.0","id":3,"result":[0,{"values":{}}]}]
     ),
   )
   let model = step(
-    LoggedIn({ ..dashboard([]), hosts: Loading, }),
-    HostsReplied(reply),
+    LoggedIn({ ..dashboard([]), config: Loading, }),
+    ConfigReplied(reply),
   )
-  guard model is LoggedIn({ hosts: Ready([section]), .. }) else {
+  guard model is LoggedIn({ config: Ready([section]), .. }) else {
     fail("expected one host section")
   }
   assert_eq(section.name, "s1")

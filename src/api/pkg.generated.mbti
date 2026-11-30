@@ -12,17 +12,17 @@ import {
 // Values
 pub fn board_request(@ubus.SessionId) -> @json.Json
 
-pub fn devices_request(@ubus.SessionId) -> @json.Json
+pub fn config_request(@ubus.SessionId) -> @json.Json
 
-pub fn hosts_request(@ubus.SessionId) -> @json.Json
+pub fn devices_request(@ubus.SessionId) -> @json.Json
 
 pub fn offline_reservations(Array[@uci.Section], Array[Device]) -> Array[Reservation]
 
 pub fn parse_board(@json.Json) -> Board raise @ubus.UbusError
 
-pub fn parse_devices(StringView) -> Array[Device] raise @ubus.UbusError
+pub fn parse_config(StringView) -> Array[@uci.Section] raise @ubus.UbusError
 
-pub fn parse_hosts(StringView) -> Array[@uci.Section] raise @ubus.UbusError
+pub fn parse_devices(StringView) -> Array[Device] raise @ubus.UbusError
 
 pub fn reservation_for(Array[@uci.Section], @domain.Mac) -> Reservation?
 

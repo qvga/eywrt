@@ -4,18 +4,18 @@
 let rollback_timeout : Int32 = 30
 
 ///|
-/// Starts a write that changes the dhcp host sections from what the router
-/// has to what `change` returns. Does nothing when there is no difference,
+/// Starts a write that changes the router configuration from what it has
+/// to what `change` returns. Does nothing when there is no difference,
 /// or while another write is running.
-fn change_hosts(
+fn change(
   dashboard : Dashboard,
   change : (Array[@uci.Section]) -> Array[@uci.Section],
   emit : @cmd.Emit[Msg],
 ) -> (Model, @cmd.Cmd) {
-  guard dashboard.hosts is Ready(hosts) && !(dashboard.write is Busy(_)) else {
+  guard dashboard.config is Ready(current) && !(dashboard.write is Busy(_)) else {
     return (LoggedIn(dashboard), @rabbita.none)
   }
-  let ops = @uci.plan(hosts, change(hosts))
+  let ops = @uci.plan(current, change(current))
   guard !ops.is_empty() else { return (LoggedIn(dashboard), @rabbita.none) }
   let requests = ops.map(op => op.request(dashboard.session))
   (

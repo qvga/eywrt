@@ -37,18 +37,18 @@ fn update(model : Model, msg : Msg, emit : @cmd.Emit[Msg]) -> (Model, @cmd.Cmd) 
         ) => { ..dashboard, devices, }),
         @rabbita.none,
       )
-    (LoggedIn(dashboard), HostsReplied(reply)) =>
+    (LoggedIn(dashboard), ConfigReplied(reply)) =>
       (
-        receive(dashboard, reply, text => @api.parse_hosts(text), (
+        receive(dashboard, reply, text => @api.parse_config(text), (
           dashboard,
-          hosts,
-        ) => { ..dashboard, hosts, }),
+          config,
+        ) => { ..dashboard, config, }),
         @rabbita.none,
       )
     (LoggedIn(dashboard), Reserve(device)) =>
-      change_hosts(dashboard, hosts => @api.reserve(hosts, device), emit)
+      change(dashboard, config => @api.reserve(config, device), emit)
     (LoggedIn(dashboard), Unreserve(section)) =>
-      change_hosts(dashboard, hosts => @api.unreserve(hosts, section), emit)
+      change(dashboard, config => @api.unreserve(config, section), emit)
     (LoggedIn(dashboard), Staged(reply)) => staged(dashboard, reply, emit)
     (LoggedIn(dashboard), Applied(reply)) => applied(dashboard, reply, emit)
     (LoggedIn(dashboard), Confirmed(reply)) => confirmed(dashboard, reply, emit)
@@ -94,7 +94,7 @@ fn logged_in(
           session,
           board: Loading,
           devices: Loading,
-          hosts: Loading,
+          config: Loading,
           write: Idle,
         }),
         @rabbita.batch([
@@ -116,7 +116,7 @@ fn load_lists(session : @ubus.SessionId, emit : @cmd.Emit[Msg]) -> @cmd.Cmd {
       @api.devices_request(session),
       emit.map(reply => DevicesReplied(reply)),
     ),
-    post(@api.hosts_request(session), emit.map(reply => HostsReplied(reply))),
+    post(@api.config_request(session), emit.map(reply => ConfigReplied(reply))),
   ])
 }
 
