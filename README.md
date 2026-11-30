@@ -4,11 +4,7 @@ A small web UI for one OpenWrt router: devices, address reservations, blocking, 
 
 ![Devices and VLANs on a desktop](docs/screenshots/dashboard.png)
 
-| Login | Phone |
-|---|---|
-| ![Login](docs/screenshots/login.png) | ![Device list on a phone](docs/screenshots/phone.png) |
-
-The screenshots show the development container with four simulated clients (see below).
+The screenshot show the development container with four simulated clients (see below).
 
 ## What it does
 
