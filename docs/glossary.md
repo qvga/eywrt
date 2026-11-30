@@ -14,4 +14,4 @@
 | WgPeer | A remote WireGuard endpoint: public key and allowed IPs. | `network` section type `wireguard_<iface>` |
 | Session | A rpcd login session. Every ubus call carries its id. It expires after 5 minutes without use, and logout destroys it. | `session login` / `session destroy` |
 | Plan | The ordered list of UCI operations that changes the current state into the desired state. An empty Plan means nothing to do. | — |
-| Write | One change to the router, in three steps: stage the Plan in the session, apply with rollback, confirm. Without the confirmation the router restores the previous configuration after 30 seconds. | `uci add/set/delete`, `uci apply`, `uci confirm` |
+| Write | One change to the router: stage the Plan in the session, apply with rollback, wait 4 s, then confirm, retrying every 2 s while the router cannot be reached. A confirmation that arrives proves the browser can still reach the router after the change took effect. Without one the router restores the previous configuration after 30 s. | `uci add/set/delete`, `uci apply`, `uci confirm` |

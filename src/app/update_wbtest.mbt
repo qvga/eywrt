@@ -121,13 +121,54 @@ test "second change is ignored while a write is busy" {
 }
 
 ///|
-test "write stays busy until the router confirmed it, then is idle" {
+/// A write that the router applied and that waits for its confirmation.
+fn confirming() -> Model raise {
+  step(step(reserving(), Staged(Ok(staged_reply(0)))), Applied(ok))
+}
+
+///|
+/// What the browser sees when it cannot reach the router.
+let unreachable_router : Result[String, Error] = Err(
+  Failure::Failure("NetworkError when attempting to fetch resource"),
+)
+
+///|
+test "write is confirmed only after the router had time to apply it" {
   let busy = reserving()
   let after_stage = step(busy, Staged(Ok(staged_reply(0))))
   assert_true(after_stage == busy)
-  let after_apply = step(after_stage, Applied(ok))
-  assert_true(after_apply == busy)
+  // The confirmation waits: it must prove the browser can still reach the
+  // router after the new configuration took effect.
+  let after_apply = confirming()
+  assert_true(after_apply is LoggedIn({ write: Confirming(_, tries=0), .. }))
+  assert_true(step(after_apply, ConfirmNow) == after_apply)
   assert_true(step(after_apply, Confirmed(ok)) is LoggedIn({ write: Idle, .. }))
+}
+
+///|
+test "confirmation is retried while the router cannot be reached" {
+  let once = step(confirming(), Confirmed(unreachable_router))
+  assert_true(once is LoggedIn({ write: Confirming(_, tries=1), .. }))
+  let twice = step(once, Confirmed(unreachable_router))
+  assert_true(twice is LoggedIn({ write: Confirming(_, tries=2), .. }))
+}
+
+///|
+test "write fails when the router stays unreachable until it rolls back" {
+  for model = confirming(), tries = 0; tries < 30; {
+    match step(model, Confirmed(unreachable_router)) {
+      LoggedIn({ write: Confirming(_, ..), .. }) as next =>
+        continue next, tries + 1
+      LoggedIn({ write: WriteFailed(_), .. }) => {
+        // Retries every 2 s after 4 s must stop before the 30 s rollback.
+        assert_true(4 + tries * 2 < 30)
+        break
+      }
+      _ => fail("unexpected state")
+    }
+  } nobreak {
+    fail("never gave up")
+  }
 }
 
 ///|
@@ -142,8 +183,9 @@ test "failure in any step ends the write with a message" {
     step(busy, Applied(Ok(status_reply(5))))
     is LoggedIn({ write: WriteFailed(_), .. }),
   )
+  // Status 5 to a confirmation: the router already restored the old state.
   assert_true(
-    step(busy, Confirmed(Ok(status_reply(5))))
+    step(confirming(), Confirmed(Ok(status_reply(5))))
     is LoggedIn({ write: WriteFailed(_), .. }),
   )
   let no_connection : Result[String, Error] = Err(
@@ -166,9 +208,12 @@ test "new change can start after a failed write" {
 ///|
 test "expired session during a write returns to the login form" {
   let busy = reserving()
-  for msg in [Staged(expired), Applied(expired), Confirmed(expired)] {
+  for msg in [Staged(expired), Applied(expired)] {
     assert_true(step(busy, msg) is LoggedOut({ error: Some(_), .. }))
   }
+  assert_true(
+    step(confirming(), Confirmed(expired)) is LoggedOut({ error: Some(_), .. }),
+  )
 }
 
 ///|
@@ -180,6 +225,7 @@ test "write replies are ignored when no write is busy" {
       Applied(ok),
       Confirmed(ok),
       Confirmed(Ok(status_reply(5))),
+      ConfirmNow,
     ] {
     assert_true(step(idle, msg) == idle)
   }
@@ -190,9 +236,10 @@ test "config reply is stored in the dashboard" {
   // One host section in dhcp; firewall and network are empty.
   let reply : Result[String, Error] = Ok(
     (
-      #|[{"jsonrpc":"2.0","id":1,"result":[0,{"values":{"s1":{".type":"host",".name":"s1",".index":4,"mac":"02:e4:00:00:00:01","ip":"192.168.1.50"}}}]},
-      #| {"jsonrpc":"2.0","id":2,"result":[0,{"values":{}}]},
-      #| {"jsonrpc":"2.0","id":3,"result":[0,{"values":{}}]}]
+      #|[{"jsonrpc":"2.0","id":1,"result":[0]},{"jsonrpc":"2.0","id":2,"result":[0]},{"jsonrpc":"2.0","id":3,"result":[0]},
+      #| {"jsonrpc":"2.0","id":4,"result":[0,{"values":{"s1":{".type":"host",".name":"s1",".index":4,"mac":"02:e4:00:00:00:01","ip":"192.168.1.50"}}}]},
+      #| {"jsonrpc":"2.0","id":5,"result":[0,{"values":{}}]},
+      #| {"jsonrpc":"2.0","id":6,"result":[0,{"values":{}}]}]
     ),
   )
   let model = step(
@@ -230,4 +277,19 @@ test "allowing a blocked device stages the delete of its rule" {
       },
     ),
   )
+}
+
+///|
+test "no change starts while a write waits for its confirmation" {
+  let waiting = confirming()
+  assert_true(step(waiting, Block(laptop().mac, None)) == waiting)
+}
+
+///|
+test "refresh waits while a write is in progress" {
+  // A refresh drops staged changes; during a write those are the write's.
+  let busy = reserving()
+  assert_true(step(busy, RefreshDevices) == busy)
+  let waiting = confirming()
+  assert_true(step(waiting, RefreshDevices) == waiting)
 }

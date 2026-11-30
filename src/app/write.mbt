@@ -12,7 +12,7 @@ fn change(
   change : (Array[@uci.Section]) -> Array[@uci.Section],
   emit : @cmd.Emit[Msg],
 ) -> (Model, @cmd.Cmd) {
-  guard dashboard.config is Ready(current) && !(dashboard.write is Busy(_)) else {
+  guard dashboard.config is Ready(current) && !dashboard.write.in_progress() else {
     return (LoggedIn(dashboard), @rabbita.none)
   }
   let ops = @uci.plan(current, change(current))
@@ -41,7 +41,7 @@ fn staged(
       ignore(@ubus.parse_batch(text, count=ops.length()))
     }),
     problem="The change was not saved. The list was reloaded from the router.",
-    on_failure=revert(session, ops, emit),
+    on_failure=load_lists(session, emit),
     next=(
       dashboard,
       post(
@@ -53,8 +53,25 @@ fn staged(
 }
 
 ///|
-/// Step 2 done: the router wrote the configuration and waits for the
-/// confirmation. Next: confirm.
+/// Milliseconds to wait after an apply before the first confirmation: the
+/// router needs this long to restart what the change affects.
+let confirm_holdoff : Int32 = 4000
+
+///|
+/// Milliseconds between confirmations that could not reach the router.
+let confirm_retry : Int32 = 2000
+
+///|
+/// Confirmations to try before giving up. The last one must leave before
+/// the router's rollback timeout ends.
+let confirm_tries : Int32 = (rollback_timeout * 1000 - confirm_holdoff) /
+  confirm_retry -
+  2
+
+///|
+/// Step 2 done: the router wrote the configuration and restores the old one
+/// unless it is confirmed. Next: wait, then confirm. A confirmation that
+/// arrives proves the browser can still reach the router.
 fn applied(
   dashboard : Dashboard,
   reply : Result[String, Error],
@@ -63,15 +80,31 @@ fn applied(
   guard dashboard.write is Busy(ops) else {
     return (LoggedIn(dashboard), @rabbita.none)
   }
-  let session = dashboard.session
   write_step(
     dashboard,
     decode_step(reply, text => ignore(@ubus.parse_reply(text))),
     problem="The change was not saved. The list was reloaded from the router.",
-    on_failure=revert(session, ops, emit),
+    on_failure=load_lists(dashboard.session, emit),
     next=(
-      dashboard,
-      post(@uci.confirm_request(session), emit.map(reply => Confirmed(reply))),
+      { ..dashboard, write: Confirming(ops, tries=0), },
+      @rabbita.delay(emit(ConfirmNow), confirm_holdoff),
+    ),
+  )
+}
+
+///|
+fn confirm_now(
+  dashboard : Dashboard,
+  emit : @cmd.Emit[Msg],
+) -> (Model, @cmd.Cmd) {
+  guard dashboard.write is Confirming(_, ..) else {
+    return (LoggedIn(dashboard), @rabbita.none)
+  }
+  (
+    LoggedIn(dashboard),
+    post(
+      @uci.confirm_request(dashboard.session),
+      emit.map(reply => Confirmed(reply)),
     ),
   )
 }
@@ -83,16 +116,27 @@ fn confirmed(
   reply : Result[String, Error],
   emit : @cmd.Emit[Msg],
 ) -> (Model, @cmd.Cmd) {
-  guard dashboard.write is Busy(_) else {
+  guard dashboard.write is Confirming(ops, tries~) else {
     return (LoggedIn(dashboard), @rabbita.none)
+  }
+  let failure = decode_step(reply, text => ignore(@ubus.parse_reply(text)))
+  // A confirmation that did not reach the router is tried again; the router
+  // may still be restarting its network.
+  if failure is Some(err) &&
+    !(err is @ubus.UbusError::_) &&
+    tries < confirm_tries {
+    return (
+      LoggedIn({ ..dashboard, write: Confirming(ops, tries=tries + 1), }),
+      @rabbita.delay(emit(ConfirmNow), confirm_retry),
+    )
   }
   // Reload in both cases: after a failure the router restores the previous
   // configuration, and the list must show what the router really has.
   let reload = load_lists(dashboard.session, emit)
   write_step(
     dashboard,
-    decode_step(reply, text => ignore(@ubus.parse_reply(text))),
-    problem="The router did not confirm the change and restores the previous configuration.",
+    failure,
+    problem="The router could not be confirmed and restores the previous configuration.",
     on_failure=reload,
     next=({ ..dashboard, write: Idle, }, reload),
   )
@@ -134,23 +178,4 @@ fn write_step(
         on_failure,
       )
   }
-}
-
-///|
-/// Drops the staged changes of every config the operations touch. The lists
-/// are reloaded afterwards (see `Reverted`): a failed write often means the
-/// router's configuration is no longer what the page shows.
-fn revert(
-  session : @ubus.SessionId,
-  ops : Array[@uci.Op],
-  emit : @cmd.Emit[Msg],
-) -> @cmd.Cmd {
-  let configs = []
-  for op in ops {
-    if !configs.contains(op.config()) {
-      configs.push(op.config())
-    }
-  }
-  let reverts = configs.map(config => @uci.revert_request(session, config~))
-  post(@ubus.batch(reverts), emit.map(_ => Reverted))
 }

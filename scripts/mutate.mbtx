@@ -87,11 +87,10 @@ let mutants : Array[Mutant] = [
   { file: "src/api/reservations.mbt", old: "guard section.name == name else", new: "guard true else" },
   { file: "src/api/reservations.mbt", old: "host.name != section", new: "true" },
   { file: "src/api/reservations.mbt", old: "!devices.any(", new: "devices.any(" },
-  { file: "src/app/write.mbt", old: "!(dashboard.write is Busy(_))", new: "true" },
+  { file: "src/app/write.mbt", old: "!dashboard.write.in_progress()", new: "true" },
   { file: "src/app/write.mbt", old: "guard !ops.is_empty() else", new: "guard true else" },
   { file: "src/app/write.mbt", old: "write: Busy(ops)", new: "write: Idle" },
   { file: "src/app/write.mbt", old: "count=ops.length()", new: "count=ops.length() + 1" },
-  { file: "src/app/write.mbt", old: "guard dashboard.write is Busy(_) else {", new: "guard true else {" },
   { file: "src/app/write.mbt", old: "{ ..dashboard, write: Idle, }", new: "{ ..dashboard, write: Busy([]), }" },
   { file: "src/app/format.mbt", old: "addresses.length() == 1", new: "addresses.length() <= 1" },
   { file: "src/app/format.mbt", old: "sorted.sort()", new: "()" },
@@ -107,6 +106,14 @@ let mutants : Array[Mutant] = [
   { file: "src/api/reservations.mbt", old: "host.config != \"dhcp\" ||", new: "false ||" },
   { file: "src/api/reservations.mbt", old: "guard section.config == \"dhcp\" && section.kind == \"host\" else", new: "guard true else" },
   { file: "src/api/config.mbt", old: "[\"dhcp\", \"firewall\", \"network\"]", new: "[\"dhcp\", \"network\", \"firewall\"]" },
+  { file: "src/app/write.mbt", old: "!(err is @ubus.UbusError::_)", new: "true" },
+  { file: "src/app/write.mbt", old: "tries < confirm_tries", new: "true" },
+  { file: "src/app/write.mbt", old: "Confirming(ops, tries=tries + 1)", new: "Confirming(ops, tries~)" },
+  { file: "src/app/write.mbt", old: "write: Confirming(ops, tries=0),", new: "write: Idle," },
+  { file: "src/app/model.mbt", old: "self is (Busy(_) | Confirming(_, ..))", new: "self is Busy(_)" },
+  { file: "src/api/config.mbt", old: "replies[count + index]", new: "replies[index]" },
+  { file: "src/api/config.mbt", old: "[..reverts, ..reads]", new: "[..reads, ..reverts]" },
+  { file: "src/app/update.mbt", old: "RefreshDevices) if !dashboard.write.in_progress() =>", new: "RefreshDevices) =>" },
 ]
 
 /// Applies one mutant, runs the tests and restores the file, also on error

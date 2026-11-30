@@ -24,7 +24,7 @@ fn update(model : Model, msg : Msg, emit : @cmd.Emit[Msg]) -> (Model, @cmd.Cmd) 
         ),
         @rabbita.none,
       )
-    (LoggedIn(dashboard), RefreshDevices) =>
+    (LoggedIn(dashboard), RefreshDevices) if !dashboard.write.in_progress() =>
       (
         LoggedIn({ ..dashboard, devices: Loading, }),
         load_lists(dashboard.session, emit),
@@ -55,11 +55,8 @@ fn update(model : Model, msg : Msg, emit : @cmd.Emit[Msg]) -> (Model, @cmd.Cmd) 
       change(dashboard, config => @api.unblock(config, mac), emit)
     (LoggedIn(dashboard), Staged(reply)) => staged(dashboard, reply, emit)
     (LoggedIn(dashboard), Applied(reply)) => applied(dashboard, reply, emit)
+    (LoggedIn(dashboard), ConfirmNow) => confirm_now(dashboard, emit)
     (LoggedIn(dashboard), Confirmed(reply)) => confirmed(dashboard, reply, emit)
-    (LoggedIn(dashboard), Reverted) =>
-      // Reads in this session include staged changes, so the lists are
-      // reloaded only after the revert was answered.
-      (model, load_lists(dashboard.session, emit))
     (LoggedIn(dashboard), Logout) =>
       (
         LoggedOut(Login::empty()),

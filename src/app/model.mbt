@@ -27,10 +27,20 @@ enum Remote[T] {
 #derive(Eq)
 enum Write {
   Idle
-  /// The operations that were staged; they stay here until the router
-  /// confirmed them, so a failure knows which configs to revert.
+  /// Staging and applying. The operations stay with the write: the staging
+  /// reply is checked against their number.
   Busy(Array[@uci.Op])
+  /// The router applied the operations and restores the previous
+  /// configuration unless it gets the confirmation in time. `tries` counts
+  /// confirmations that could not reach the router.
+  Confirming(Array[@uci.Op], tries~ : Int32)
   WriteFailed(String)
+}
+
+///|
+/// Whether a write is on its way; no other change may start meanwhile.
+fn Write::in_progress(self : Write) -> Bool {
+  self is (Busy(_) | Confirming(_, ..))
 }
 
 ///|
@@ -73,9 +83,9 @@ enum Msg {
   /// The three steps of a write, in order.
   Staged(Result[String, Error])
   Applied(Result[String, Error])
+  /// Time to send the confirmation of an applied write.
+  ConfirmNow
   Confirmed(Result[String, Error])
-  /// The staged changes of a failed write were dropped.
-  Reverted
   Logout
   /// A reply nobody needs to act on, such as the answer to `session destroy`.
   Ignored

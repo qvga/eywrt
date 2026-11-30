@@ -117,12 +117,20 @@ fn dashboard_view(dashboard : Dashboard, emit : @cmd.Emit[Msg]) -> Html {
 fn devices_view(dashboard : Dashboard, emit : @cmd.Emit[Msg]) -> Html {
   let refresh = button(
     on_click=emit(RefreshDevices),
-    disabled=dashboard.devices is Loading,
+    disabled=dashboard.devices is Loading || dashboard.write.in_progress(),
     "Refresh",
   )
   let content = match dashboard.devices {
-    Loading => [div(class="bar", [p("Loading devices…"), refresh])]
-    Failed(message) => [div(class="bar", [p(class="error", message), refresh])]
+    Loading =>
+      [
+        div(class="bar", [p("Loading devices…"), refresh]),
+        write_status(dashboard),
+      ]
+    Failed(message) =>
+      [
+        div(class="bar", [p(class="error", message), refresh]),
+        write_status(dashboard),
+      ]
     Ready(devices) => device_list(dashboard, devices, refresh, emit)
   }
   frame("Devices", content)
@@ -133,6 +141,8 @@ fn devices_view(dashboard : Dashboard, emit : @cmd.Emit[Msg]) -> Html {
 fn write_status(dashboard : Dashboard) -> Html {
   match (dashboard.write, dashboard.config) {
     (Busy(_), _) => p(class="status", "Saving…")
+    (Confirming(_, ..), _) =>
+      p(class="status", "Saved. Checking the router can still be reached…")
     (WriteFailed(message), _) => p(class="error", message)
     (Idle, Failed(message)) =>
       p(class="error", "Reservations could not be loaded. \{message}")
@@ -165,7 +175,7 @@ fn device_list(
     Ready(config) => Some(config)
     _ => None
   }
-  let busy = dashboard.write is Busy(_)
+  let busy = dashboard.write.in_progress()
   let offline = config
     .map(config => @api.offline_reservations(config, devices))
     .unwrap_or([])
